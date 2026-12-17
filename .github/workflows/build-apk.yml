@@ -1,0 +1,35 @@
+name: Android APK Olustur
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Depoyu Cek
+      uses: actions/checkout@v4
+
+    - name: JDK 17 Kur
+      uses: actions/setup-java@v4
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+
+    - name: Android SDK Kur
+      uses: android-actions/setup-android@v3
+
+    - name: Gradle Wrapper Olustur ve Derle
+      run: |
+        gradle wrapper --gradle-version 8.4
+        chmod +x gradlew
+        ./gradlew assembleDebug
+
+    - name: APK Dosyasini Yukle
+      uses: actions/upload-artifact@v4
+      with:
+        name: AutoMedya-IPTV-ExoPlayer-APK
+        path: app/build/outputs/apk/debug/app-debug.apk
