@@ -19,9 +19,6 @@ jobs:
         java-version: '17'
         distribution: 'temurin'
 
-    - name: Android SDK Kur
-      uses: android-actions/setup-android@v3
-
     - name: Gradle Wrapper Olustur ve Derle
       run: |
         gradle wrapper --gradle-version 8.4
