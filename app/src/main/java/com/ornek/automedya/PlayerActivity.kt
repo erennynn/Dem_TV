@@ -4,7 +4,9 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
@@ -31,18 +33,18 @@ class PlayerActivity : AppCompatActivity() {
         val streamUrl = intent.getStringExtra("STREAM_URL") ?: ""
         val streamTitle = intent.getStringExtra("STREAM_TITLE") ?: "Canli Yayin"
 
-        val rootLayout = android.widget.FrameLayout(this)
+        val rootLayout = FrameLayout(this)
         playerView = PlayerView(this).apply {
-            layoutParams = android.widget.FrameLayout.LayoutParams(
-                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
             )
             useController = true
         }
         rootLayout.addView(playerView)
 
-        val topOverlay = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.HORIZONTAL
+        val topOverlay = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             setPadding(32, 24, 32, 24)
             setBackgroundColor(0x88000000.toInt())
         }
