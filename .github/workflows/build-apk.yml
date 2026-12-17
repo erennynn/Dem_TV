@@ -19,17 +19,17 @@ jobs:
         java-version: '17'
         distribution: 'temurin'
 
-    - name: Android SDK Lisanslarini Onayla
+    - name: SDK Lisanslarini Onayla
       run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
 
-    - name: Gradle Wrapper Olustur ve Derle
+    - name: Gradle Wrapper Olustur ve APK Derle
       run: |
-        gradle wrapper --gradle-version 8.5
+        gradle wrapper --gradle-version 8.4
         chmod +x gradlew
         ./gradlew assembleDebug --stacktrace
 
     - name: APK Dosyasini Yukle
       uses: actions/upload-artifact@v4
       with:
-        name: DemTV-AndroidAuto-APK
+        name: DemTV-AndroidAuto-v5-APK
         path: app/build/outputs/apk/debug/app-debug.apk
