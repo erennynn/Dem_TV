@@ -33,9 +33,7 @@ public class AutoMediaService extends MediaBrowserServiceCompat {
 
     @Override
     public void onDestroy() {
-        if (mediaSession != null) {
-            mediaSession.release();
-        }
+        if (mediaSession != null) mediaSession.release();
         super.onDestroy();
     }
 }
