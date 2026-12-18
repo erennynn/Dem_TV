@@ -11,8 +11,8 @@ android {
         applicationId "com.demtv.automedya"
         minSdk 24
         targetSdk 34
-        versionCode 15
-        versionName "15.0"
+        versionCode 16
+        versionName "16.0"
     }
 
     buildTypes {
@@ -20,21 +20,16 @@ android {
             minifyEnabled false
         }
     }
-    compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
-    }
+
     lint {
         abortOnError false
         checkReleaseBuilds false
     }
-}
 
-dependencies {
-    implementation 'androidx.appcompat:appcompat:1.6.1'
-    implementation 'androidx.activity:activity:1.8.2'
-    implementation 'androidx.webkit:webkit:1.10.0'
-    implementation 'androidx.media:media:1.7.0'
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
 }
 
 configurations.all {
@@ -43,4 +38,9 @@ configurations.all {
         force 'org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22'
         force 'org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22'
     }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'androidx.media:media:1.7.0'
 }

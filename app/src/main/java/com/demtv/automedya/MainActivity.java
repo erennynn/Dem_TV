@@ -1,18 +1,14 @@
 package com.demtv.automedya;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.Intent;
-import android.Manifest;
 import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Bundle;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
-import android.speech.tts.TextToSpeech;
-import androidx.core.content.ContextCompat;
-import java.util.ArrayList;
-import java.util.Locale;
-import android.net.Uri;
-import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
@@ -25,63 +21,45 @@ import android.webkit.WebViewClient;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Locale;
 
 public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
-    private ActivityResultLauncher<String[]> openM3uLauncher;
-    private ActivityResultLauncher<String> microphonePermissionLauncher;
     private SpeechRecognizer speechRecognizer;
-    private TextToSpeech textToSpeech;
+
+    private final ActivityResultLauncher<String[]> openM3uLauncher =
+        registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
+            if (uri != null) {
+                try (InputStream is = getContentResolver().openInputStream(uri);
+                     BufferedReader reader = new BufferedReader(new InputStreamReader(is))) {
+                    StringBuilder sb = new StringBuilder();
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        sb.append(line).append("\n");
+                    }
+                    final String quoted = JSONObject.quote(sb.toString());
+                    webView.post(() -> webView.evaluateJavascript("window.onNativeM3uLoaded(" + quoted + ");", null));
+                } catch (Exception e) {
+                    final String err = JSONObject.quote(String.valueOf(e.getMessage()));
+                    webView.post(() -> webView.evaluateJavascript("window.onNativeM3uError(" + err + ");", null));
+                }
+            }
+        });
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
-        microphonePermissionLauncher = registerForActivityResult(
-            new ActivityResultContracts.RequestPermission(),
-            granted -> {
-                if (granted) beginVoiceRecognition();
-                else webView.evaluateJavascript("window.onVoiceCommandResult('')", null);
-            }
-        );
-        textToSpeech = new TextToSpeech(this, status -> {
-            if (status == TextToSpeech.SUCCESS) textToSpeech.setLanguage(new Locale("tr", "TR"));
-        });
-
-        openM3uLauncher = registerForActivityResult(
-            new ActivityResultContracts.OpenDocument(),
-            uri -> {
-                if (uri != null) {
-                    try {
-                        InputStream is = getContentResolver().openInputStream(uri);
-                        if (is != null) {
-                            BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8));
-                            StringBuilder sb = new StringBuilder();
-                            String line;
-                            while ((line = reader.readLine()) != null) {
-                                sb.append(line).append("\n");
-                            }
-                            reader.close();
-                            final String escaped = JSONObject.quote(sb.toString());
-                            webView.post(() -> webView.evaluateJavascript("window.onNativeM3uLoaded(" + escaped + ");", null));
-                        }
-                    } catch (Exception e) {
-                        final String errEscaped = JSONObject.quote(e.getMessage() != null ? e.getMessage() : "Dosya hatasi");
-                        webView.post(() -> webView.evaluateJavascript("alert('Dosya okunamadi: ' + " + errEscaped + ");", null));
-                    }
-                }
-            }
-        );
-
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         hideSystemUI();
 
@@ -100,12 +78,10 @@ public class MainActivity extends AppCompatActivity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                if (request != null && request.getUrl() != null) {
-                    String url = request.getUrl().toString();
-                    if (url.contains("tamirciustam.com") || url.startsWith("https://github.com")) {
-                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-                        return true;
-                    }
+                String url = request.getUrl().toString();
+                if (url.contains("tamirciustam.com") || url.startsWith("https://github.com")) {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                    return true;
                 }
                 return false;
             }
@@ -114,41 +90,6 @@ public class MainActivity extends AppCompatActivity {
         webView.loadUrl("file:///android_asset/index.html");
     }
 
-    private void beginVoiceRecognition() {
-        try {
-            if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-                webView.evaluateJavascript("window.onVoiceCommandResult('')", null);
-                return;
-            }
-            if (speechRecognizer != null) speechRecognizer.destroy();
-            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
-            speechRecognizer.setRecognitionListener(new RecognitionListener() {
-                @Override public void onReadyForSpeech(Bundle params) {}
-                @Override public void onBeginningOfSpeech() {}
-                @Override public void onRmsChanged(float rmsdB) {}
-                @Override public void onBufferReceived(byte[] buffer) {}
-                @Override public void onEndOfSpeech() {}
-                @Override public void onError(int error) { webView.evaluateJavascript("window.onVoiceCommandResult('')", null); }
-                @Override public void onResults(Bundle results) {
-                    ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    String spoken = (matches != null && !matches.isEmpty()) ? matches.get(0) : "";
-                    webView.evaluateJavascript("window.onVoiceCommandResult(" + JSONObject.quote(spoken) + ")", null);
-                }
-                @Override public void onPartialResults(Bundle partialResults) {}
-                @Override public void onEvent(int eventType, Bundle params) {}
-            });
-            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR");
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "tr-TR");
-            intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
-            speechRecognizer.startListening(intent);
-        } catch (Exception e) {
-            webView.evaluateJavascript("window.onVoiceCommandResult('')", null);
-        }
-    }
-
-    @SuppressWarnings("deprecation")
     private void hideSystemUI() {
         getWindow().getDecorView().setSystemUiVisibility(
             View.SYSTEM_UI_FLAG_FULLSCREEN
@@ -160,9 +101,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) {
-            hideSystemUI();
-        }
+        if (hasFocus) hideSystemUI();
     }
 
     @Override
@@ -180,11 +119,42 @@ public class MainActivity extends AppCompatActivity {
         return super.onKeyDown(keyCode, event);
     }
 
-    @Override
-    protected void onDestroy() {
-        if (speechRecognizer != null) speechRecognizer.destroy();
-        if (textToSpeech != null) { textToSpeech.stop(); textToSpeech.shutdown(); }
-        super.onDestroy();
+    private void startVoiceRecognition() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO}, 101);
+            webView.post(() -> webView.evaluateJavascript("window.onVoiceStatus('Mikrofon izni istendi, onaylayıp tekrar dokunun.');", null));
+            return;
+        }
+        if (speechRecognizer != null) {
+            speechRecognizer.destroy();
+        }
+        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
+        speechRecognizer.setRecognitionListener(new RecognitionListener() {
+            @Override public void onReadyForSpeech(Bundle params) {
+                webView.evaluateJavascript("window.onVoiceStatus('Dinliyorum... Komutunuzu söyleyin');", null);
+            }
+            @Override public void onBeginningOfSpeech() {}
+            @Override public void onRmsChanged(float rmsdB) {}
+            @Override public void onBufferReceived(byte[] buffer) {}
+            @Override public void onEndOfSpeech() {}
+            @Override public void onError(int error) {
+                webView.evaluateJavascript("window.onVoiceStatus('Ses anlaşılamadı, tekrar deneyin.');", null);
+            }
+            @Override public void onResults(Bundle results) {
+                ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (matches != null && !matches.isEmpty()) {
+                    String cmd = JSONObject.quote(matches.get(0));
+                    webView.evaluateJavascript("window.onVoiceCommand(" + cmd + ");", null);
+                }
+            }
+            @Override public void onPartialResults(Bundle partialResults) {}
+            @Override public void onEvent(int eventType, Bundle params) {}
+        });
+
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR");
+        speechRecognizer.startListening(intent);
     }
 
     public class AndroidBridge {
@@ -194,66 +164,59 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
-        public void fetchUrlText(final String urlStr) {
+        public void startListening() {
+            runOnUiThread(() -> startVoiceRecognition());
+        }
+
+        @JavascriptInterface
+        public void setFullscreenMode(boolean enable) {
+            runOnUiThread(() -> hideSystemUI());
+        }
+
+        @JavascriptInterface
+        public void fetchUrlText(String urlStr) {
             new Thread(() -> {
                 try {
                     HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
                     conn.setConnectTimeout(10000);
                     conn.setReadTimeout(15000);
-                    conn.setRequestProperty("User-Agent", "DemTV-AndroidAuto/14.0");
-                    BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
+                    conn.setRequestProperty("User-Agent", "DemTV-AndroidAuto/16.0");
+                    BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
                     StringBuilder sb = new StringBuilder();
                     String line;
                     while ((line = reader.readLine()) != null) {
                         sb.append(line).append("\n");
                     }
                     reader.close();
-                    final String escaped = JSONObject.quote(sb.toString());
-                    runOnUiThread(() -> webView.evaluateJavascript("window.onNativeM3uLoaded(" + escaped + ");", null));
+                    final String quoted = JSONObject.quote(sb.toString());
+                    runOnUiThread(() -> webView.evaluateJavascript("window.onNativeM3uLoaded(" + quoted + ");", null));
                 } catch (Exception e) {
-                    final String errEscaped = JSONObject.quote(e.getMessage() != null ? e.getMessage() : "Baglanti hatasi");
-                    runOnUiThread(() -> webView.evaluateJavascript("window.onNativeM3uError(" + errEscaped + ");", null));
+                    final String err = JSONObject.quote(String.valueOf(e.getMessage()));
+                    runOnUiThread(() -> webView.evaluateJavascript("window.onNativeM3uError(" + err + ");", null));
                 }
             }).start();
         }
 
         @JavascriptInterface
-        public void startVoiceRecognition() {
-            runOnUiThread(() -> {
-                if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO)
-                    == PackageManager.PERMISSION_GRANTED) beginVoiceRecognition();
-                else microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO);
-            });
-        }
-
-        @JavascriptInterface
-        public void speak(final String message) {
-            runOnUiThread(() -> {
-                if (textToSpeech != null) textToSpeech.speak(message, TextToSpeech.QUEUE_FLUSH, null, "demtv_reply");
-            });
-        }
-
-        @JavascriptInterface
-        public void openExternalUrl(final String url) {
+        public void openExternalUrl(String url) {
             runOnUiThread(() -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))));
         }
 
         @JavascriptInterface
-        public void checkGitHubUpdate(final String repoSlug) {
+        public void checkGitHubUpdate(String repoSlug) {
             new Thread(() -> {
                 try {
-                    String apiUrl = "https://api.github.com/repos/" + repoSlug + "/releases/latest";
-                    HttpURLConnection conn = (HttpURLConnection) new URL(apiUrl).openConnection();
+                    HttpURLConnection conn = (HttpURLConnection) new URL("https://api.github.com/repos/" + repoSlug + "/releases/latest").openConnection();
                     conn.setRequestProperty("Accept", "application/vnd.github.v3+json");
-                    BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
+                    BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
                     StringBuilder sb = new StringBuilder();
                     String line;
                     while ((line = reader.readLine()) != null) {
                         sb.append(line);
                     }
                     reader.close();
-                    final String escaped = JSONObject.quote(sb.toString());
-                    runOnUiThread(() -> webView.evaluateJavascript("window.onUpdateCheckResult(" + escaped + ");", null));
+                    final String quoted = JSONObject.quote(sb.toString());
+                    runOnUiThread(() -> webView.evaluateJavascript("window.onUpdateCheckResult(" + quoted + ");", null));
                 } catch (Exception e) {
                     runOnUiThread(() -> webView.evaluateJavascript("window.onUpdateCheckResult(null);", null));
                 }
