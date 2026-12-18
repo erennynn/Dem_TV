@@ -216,7 +216,7 @@ public class MainActivity extends AppCompatActivity {
         public void checkGitHubUpdate() {
             new Thread(() -> {
                 try {
-                    HttpURLConnection conn = (HttpURLConnection) new URL("https://github.com").openConnection();
+                    HttpURLConnection conn = (HttpURLConnection) new URL("https://api.github.com/repos/erennynn/Dem_TV/releases/latest").openConnection();
                     conn.setRequestProperty("Accept", "application/vnd.github.v3+json");
                     BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
                     StringBuilder sb = new StringBuilder();
@@ -224,3 +224,48 @@ public class MainActivity extends AppCompatActivity {
                     while ((line = br.readLine()) != null) {
                         sb.append(line);
                     }
+                    String quoted = JSONObject.quote(sb.toString());
+                    runOnUiThread(() -> webView.evaluateJavascript("window.onUpdateCheckResult(" + quoted + ");", null));
+                } catch (Exception e) {
+                    runOnUiThread(() -> webView.evaluateJavascript("window.onUpdateCheckResult(null);", null));
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void downloadAndInstallApk(String apkUrl) {
+            new Thread(() -> {
+                try {
+                    runOnUiThread(() -> webView.evaluateJavascript("window.onDownloadStatus('Güncelleme indiriliyor...');", null));
+                    HttpURLConnection conn = (HttpURLConnection) new URL(apkUrl).openConnection();
+                    conn.setInstanceFollowRedirects(true);
+                    File apkFile = new File(getCacheDir(), "DemTV_update.apk");
+                    try (InputStream in = conn.getInputStream();
+                         FileOutputStream out = new FileOutputStream(apkFile)) {
+                        byte[] buf = new byte[8192];
+                        int len;
+                        while ((len = in.read(buf)) != -1) {
+                            out.write(buf, 0, len);
+                        }
+                    }
+                    runOnUiThread(() -> {
+                        webView.evaluateJavascript("window.onDownloadStatus('Kurulum başlatılıyor...');", null);
+                        Uri apkUri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", apkFile);
+                        Intent install = new Intent(Intent.ACTION_VIEW);
+                        install.setDataAndType(apkUri, "application/vnd.android.package-archive");
+                        install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(install);
+                    });
+                } catch (Exception e) {
+                    String err = JSONObject.quote(String.valueOf(e.getMessage()));
+                    runOnUiThread(() -> webView.evaluateJavascript("window.onDownloadStatus('Hata: ' + " + err + ");", null));
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void openExternalUrl(String url) {
+            runOnUiThread(() -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))));
+        }
+    }
+}
