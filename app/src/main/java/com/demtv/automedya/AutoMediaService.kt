@@ -6,21 +6,21 @@ import android.support.v4.media.session.MediaSessionCompat
 import androidx.media.MediaBrowserServiceCompat
 
 class AutoMediaService : MediaBrowserServiceCompat() {
-    private lateinit var mediaSession: MediaSessionCompat
+    private var mediaSession: MediaSessionCompat? = null
 
     override fun onCreate() {
         super.onCreate()
-        mediaSession = MediaSessionCompat(this, "DemTVAutoSession").apply {
-            isActive = true
-        }
-        sessionToken = mediaSession.sessionToken
+        val session = MediaSessionCompat(this, "DemTVAutoSession")
+        session.isActive = true
+        sessionToken = session.sessionToken
+        mediaSession = session
     }
 
     override fun onGetRoot(
         clientPackageName: String,
         clientUid: Int,
         rootHints: Bundle?
-    ): BrowserRoot {
+    ): BrowserRoot? {
         return BrowserRoot("demtv_root", null)
     }
 
@@ -32,7 +32,7 @@ class AutoMediaService : MediaBrowserServiceCompat() {
     }
 
     override fun onDestroy() {
-        mediaSession.release()
+        mediaSession?.release()
         super.onDestroy()
     }
 }

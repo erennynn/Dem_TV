@@ -15,6 +15,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
@@ -27,17 +28,18 @@ class MainActivity : AppCompatActivity() {
     private val openM3uLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
-        uri?.let {
+        if (uri != null) {
             try {
-                contentResolver.openInputStream(it)?.use { stream ->
-                    val content = BufferedReader(InputStreamReader(stream)).readText()
-                    val escaped = org.json.JSONObject.quote(content)
+                val inputStream = contentResolver.openInputStream(uri)
+                if (inputStream != null) {
+                    val content = BufferedReader(InputStreamReader(inputStream)).use { it.readText() }
+                    val escaped = JSONObject.quote(content)
                     webView.post {
                         webView.evaluateJavascript("window.onNativeM3uLoaded($escaped);", null)
                     }
                 }
             } catch (e: Exception) {
-                val errEscaped = org.json.JSONObject.quote(e.message ?: "Bilinmeyen hata")
+                val errEscaped = JSONObject.quote(e.message ?: "Bilinmeyen hata")
                 webView.post {
                     webView.evaluateJavascript("alert('Dosya okunamadi: ' + $errEscaped);", null)
                 }
@@ -55,19 +57,17 @@ class MainActivity : AppCompatActivity() {
         webView = WebView(this)
         setContentView(webView)
 
-        webView.settings.apply {
-            javaScriptEnabled = true
-            domStorageEnabled = true
-            mediaPlaybackRequiresUserGesture = false
-            allowFileAccess = true
-            allowContentAccess = true
-            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-        }
+        webView.settings.javaScriptEnabled = true
+        webView.settings.domStorageEnabled = true
+        webView.settings.mediaPlaybackRequiresUserGesture = false
+        webView.settings.allowFileAccess = true
+        webView.settings.allowContentAccess = true
+        webView.settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
 
         webView.addJavascriptInterface(AndroidBridge(), "AndroidBridge")
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                val url = request?.url.toString()
+                val url = request?.url?.toString() ?: return false
                 if (url.contains("tamirciustam.com") || url.startsWith("https://github.com")) {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                     return true
@@ -94,19 +94,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        when (keyCode) {
-            KeyEvent.KEYCODE_MEDIA_NEXT -> {
-                webView.evaluateJavascript("window.nextChannel();", null)
-                return true
-            }
-            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
-                webView.evaluateJavascript("window.prevChannel();", null)
-                return true
-            }
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
-                webView.evaluateJavascript("window.togglePlay();", null)
-                return true
-            }
+        if (keyCode == KeyEvent.KEYCODE_MEDIA_NEXT) {
+            webView.evaluateJavascript("window.nextChannel();", null)
+            return true
+        } else if (keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS) {
+            webView.evaluateJavascript("window.prevChannel();", null)
+            return true
+        } else if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
+            webView.evaluateJavascript("window.togglePlay();", null)
+            return true
         }
         return super.onKeyDown(keyCode, event)
     }
@@ -126,14 +122,14 @@ class MainActivity : AppCompatActivity() {
                     val conn = URL(urlStr).openConnection() as HttpURLConnection
                     conn.connectTimeout = 10000
                     conn.readTimeout = 15000
-                    conn.setRequestProperty("User-Agent", "DemTV-AndroidAuto/10.0")
+                    conn.setRequestProperty("User-Agent", "DemTV-AndroidAuto/11.0")
                     val text = conn.inputStream.bufferedReader().use { it.readText() }
-                    val escaped = org.json.JSONObject.quote(text)
+                    val escaped = JSONObject.quote(text)
                     runOnUiThread {
                         webView.evaluateJavascript("window.onNativeM3uLoaded($escaped);", null)
                     }
                 } catch (e: Exception) {
-                    val errEscaped = org.json.JSONObject.quote(e.message ?: "Baglanti hatasi")
+                    val errEscaped = JSONObject.quote(e.message ?: "Baglanti hatasi")
                     runOnUiThread {
                         webView.evaluateJavascript("window.onNativeM3uError($errEscaped);", null)
                     }
@@ -177,7 +173,7 @@ class MainActivity : AppCompatActivity() {
                     val conn = URL(apiUrl).openConnection() as HttpURLConnection
                     conn.setRequestProperty("Accept", "application/vnd.github.v3+json")
                     val json = conn.inputStream.bufferedReader().use { it.readText() }
-                    val escaped = org.json.JSONObject.quote(json)
+                    val escaped = JSONObject.quote(json)
                     runOnUiThread {
                         webView.evaluateJavascript("window.onUpdateCheckResult($escaped);", null)
                     }
