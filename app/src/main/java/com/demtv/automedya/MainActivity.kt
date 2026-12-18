@@ -26,21 +26,18 @@ class MainActivity : AppCompatActivity() {
             try {
                 contentResolver.openInputStream(it)?.use { stream ->
                     val content = BufferedReader(InputStreamReader(stream)).readText()
-                    val escaped = JSONObjectQuote(content)
+                    val escaped = org.json.JSONObject.quote(content)
                     webView.post {
                         webView.evaluateJavascript("window.onNativeM3uLoaded($escaped);", null)
                     }
                 }
             } catch (e: Exception) {
+                val errEscaped = org.json.JSONObject.quote(e.message ?: "Bilinmeyen hata")
                 webView.post {
-                    webView.evaluateJavascript("alert('Dosya okunamadı: ${e.message}');", null)
+                    webView.evaluateJavascript("alert('Dosya okunamadi: ' + $errEscaped);", null)
                 }
             }
         }
-    }
-
-    private fun JSONObjectQuote(str: String): String {
-        return org.json.JSONObject.quote(str)
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -77,6 +74,7 @@ class MainActivity : AppCompatActivity() {
         webView.loadUrl("file:///android_asset/index.html")
     }
 
+    @Suppress("DEPRECATION")
     private fun hideSystemUI() {
         window.decorView.systemUiVisibility = (
             View.SYSTEM_UI_FLAG_FULLSCREEN
@@ -123,15 +121,16 @@ class MainActivity : AppCompatActivity() {
                     val conn = URL(urlStr).openConnection() as HttpURLConnection
                     conn.connectTimeout = 10000
                     conn.readTimeout = 15000
-                    conn.setRequestProperty("User-Agent", "DemTV-AndroidAuto/7.0")
+                    conn.setRequestProperty("User-Agent", "DemTV-AndroidAuto/8.0")
                     val text = conn.inputStream.bufferedReader().use { it.readText() }
-                    val escaped = JSONObjectQuote(text)
+                    val escaped = org.json.JSONObject.quote(text)
                     runOnUiThread {
                         webView.evaluateJavascript("window.onNativeM3uLoaded($escaped);", null)
                     }
                 } catch (e: Exception) {
+                    val errEscaped = org.json.JSONObject.quote(e.message ?: "Baglanti hatasi")
                     runOnUiThread {
-                        webView.evaluateJavascript("window.onNativeM3uError('${e.message}');", null)
+                        webView.evaluateJavascript("window.onNativeM3uError($errEscaped);", null)
                     }
                 }
             }.start()
@@ -148,11 +147,11 @@ class MainActivity : AppCompatActivity() {
                         geminiIntent.putExtra(Intent.EXTRA_TEXT, prompt)
                         startActivity(geminiIntent)
                     } else {
-                        val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://google.com" + Uri.encode(prompt)))
+                        val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://gemini.google.com/app?q=" + Uri.encode(prompt)))
                         startActivity(webIntent)
                     }
                 } catch (e: Exception) {
-                    val fallback = Intent(Intent.ACTION_VIEW, Uri.parse("https://google.com"))
+                    val fallback = Intent(Intent.ACTION_VIEW, Uri.parse("https://gemini.google.com"))
                     startActivity(fallback)
                 }
             }
@@ -169,11 +168,11 @@ class MainActivity : AppCompatActivity() {
         fun checkGitHubUpdate(repoSlug: String) {
             Thread {
                 try {
-                    val apiUrl = "https://github.com"
+                    val apiUrl = "https://api.github.com/repos/$repoSlug/releases/latest"
                     val conn = URL(apiUrl).openConnection() as HttpURLConnection
                     conn.setRequestProperty("Accept", "application/vnd.github.v3+json")
                     val json = conn.inputStream.bufferedReader().use { it.readText() }
-                    val escaped = JSONObjectQuote(json)
+                    val escaped = org.json.JSONObject.quote(json)
                     runOnUiThread {
                         webView.evaluateJavascript("window.onUpdateCheckResult($escaped);", null)
                     }
