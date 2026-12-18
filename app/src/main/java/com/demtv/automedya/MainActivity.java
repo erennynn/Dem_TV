@@ -2,6 +2,15 @@ package com.demtv.automedya;
 
 import android.annotation.SuppressLint;
 import android.content.Intent;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
+import androidx.core.content.ContextCompat;
+import java.util.ArrayList;
+import java.util.Locale;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.KeyEvent;
@@ -28,11 +37,25 @@ public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
     private ActivityResultLauncher<String[]> openM3uLauncher;
+    private ActivityResultLauncher<String> microphonePermissionLauncher;
+    private SpeechRecognizer speechRecognizer;
+    private TextToSpeech textToSpeech;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        microphonePermissionLauncher = registerForActivityResult(
+            new ActivityResultContracts.RequestPermission(),
+            granted -> {
+                if (granted) beginVoiceRecognition();
+                else webView.evaluateJavascript("window.onVoiceCommandResult('')", null);
+            }
+        );
+        textToSpeech = new TextToSpeech(this, status -> {
+            if (status == TextToSpeech.SUCCESS) textToSpeech.setLanguage(new Locale("tr", "TR"));
+        });
 
         openM3uLauncher = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(),
@@ -91,6 +114,40 @@ public class MainActivity extends AppCompatActivity {
         webView.loadUrl("file:///android_asset/index.html");
     }
 
+    private void beginVoiceRecognition() {
+        try {
+            if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+                webView.evaluateJavascript("window.onVoiceCommandResult('')", null);
+                return;
+            }
+            if (speechRecognizer != null) speechRecognizer.destroy();
+            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
+            speechRecognizer.setRecognitionListener(new RecognitionListener() {
+                @Override public void onReadyForSpeech(Bundle params) {}
+                @Override public void onBeginningOfSpeech() {}
+                @Override public void onRmsChanged(float rmsdB) {}
+                @Override public void onBufferReceived(byte[] buffer) {}
+                @Override public void onEndOfSpeech() {}
+                @Override public void onError(int error) { webView.evaluateJavascript("window.onVoiceCommandResult('')", null); }
+                @Override public void onResults(Bundle results) {
+                    ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    String spoken = (matches != null && !matches.isEmpty()) ? matches.get(0) : "";
+                    webView.evaluateJavascript("window.onVoiceCommandResult(" + JSONObject.quote(spoken) + ")", null);
+                }
+                @Override public void onPartialResults(Bundle partialResults) {}
+                @Override public void onEvent(int eventType, Bundle params) {}
+            });
+            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR");
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "tr-TR");
+            intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+            speechRecognizer.startListening(intent);
+        } catch (Exception e) {
+            webView.evaluateJavascript("window.onVoiceCommandResult('')", null);
+        }
+    }
+
     @SuppressWarnings("deprecation")
     private void hideSystemUI() {
         getWindow().getDecorView().setSystemUiVisibility(
@@ -121,6 +178,13 @@ public class MainActivity extends AppCompatActivity {
             return true;
         }
         return super.onKeyDown(keyCode, event);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (speechRecognizer != null) speechRecognizer.destroy();
+        if (textToSpeech != null) { textToSpeech.stop(); textToSpeech.shutdown(); }
+        super.onDestroy();
     }
 
     public class AndroidBridge {
@@ -154,23 +218,18 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
-        public void askGoogleGemini(final String prompt) {
+        public void startVoiceRecognition() {
             runOnUiThread(() -> {
-                try {
-                    Intent geminiIntent = getPackageManager().getLaunchIntentForPackage("com.google.android.apps.bard");
-                    if (geminiIntent != null) {
-                        geminiIntent.setAction(Intent.ACTION_SEND);
-                        geminiIntent.setType("text/plain");
-                        geminiIntent.putExtra(Intent.EXTRA_TEXT, prompt);
-                        startActivity(geminiIntent);
-                    } else {
-                        Intent webIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://gemini.google.com/app?q=" + Uri.encode(prompt)));
-                        startActivity(webIntent);
-                    }
-                } catch (Exception e) {
-                    Intent fallback = new Intent(Intent.ACTION_VIEW, Uri.parse("https://gemini.google.com"));
-                    startActivity(fallback);
-                }
+                if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO)
+                    == PackageManager.PERMISSION_GRANTED) beginVoiceRecognition();
+                else microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO);
+            });
+        }
+
+        @JavascriptInterface
+        public void speak(final String message) {
+            runOnUiThread(() -> {
+                if (textToSpeech != null) textToSpeech.speak(message, TextToSpeech.QUEUE_FLUSH, null, "demtv_reply");
             });
         }
 

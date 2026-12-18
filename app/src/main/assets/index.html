@@ -7,6 +7,12 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, sans-serif; user-select: none; }
   body { background: #070b14; color: #f8fafc; display: flex; height: 100vh; overflow: hidden; }
+  body.fullscreen-mode .sidebar, body.fullscreen-mode .topbar, body.fullscreen-mode .update-banner,
+  body.fullscreen-mode .content-area { display: none !important; }
+  body.fullscreen-mode .main, body.fullscreen-mode .workspace { width:100%; height:100%; flex:1; }
+  body.fullscreen-mode .player-area { position:fixed; inset:0; z-index:9999; width:100vw; height:100vh; }
+  body.fullscreen-mode .video-wrapper { flex:1; }
+  body.fullscreen-mode .controls-bar { height:64px; padding-bottom:env(safe-area-inset-bottom); }
 
   .sidebar { width: 112px; background: #0d1424; display: flex; flex-direction: column; align-items: center; padding: 12px 0; border-right: 1px solid #1e293b; gap: 10px; }
   .brand-logo { width: 64px; height: 64px; border-radius: 16px; object-fit: cover; border: 2px solid #0ea5e9; margin-bottom: 4px; box-shadow: 0 0 15px rgba(14, 165, 233, 0.4); }
@@ -126,17 +132,18 @@
 
         <div class="ai-panel" id="aiPanel">
           <div class="ai-chat" id="aiChat">
-            <div class="ai-msg bot">Merhaba! Ben Dem TV Yapay Zeka Asistanıyım. Kanal açmamı isteyebilir ("TRT 1 aç", "sonraki kanal", "tam ekran yap") veya genel sorularınızı Google Gemini ile yanıtlamamı sağlayabilirsiniz.</div>
+            <div class="ai-msg bot">Merhaba! Ben Dem TV asistanıyım. "TRT 1 aç", "radyo aç", "sonraki kanal" veya "tam ekran yap" gibi uygulama komutlarını yazabilir ya da sesli verebilirsiniz. İnternet tabanlı sohbet yapmam; uygulama içindeki işlemleri yönetirim.</div>
           </div>
           <div class="ai-input-row">
-            <input type="text" id="aiPrompt" placeholder="Komut yazın veya Gemini'ye sorun..." onkeydown="if(event.key==='Enter') sendAiCommand()">
+            <input type="text" id="aiPrompt" placeholder="Komut yazın veya mikrofonla söyleyin..." onkeydown="if(event.key==='Enter') sendAiCommand()">
+            <button class="btn-add" onclick="startVoiceCommand()">🎙 Dinle</button>
             <button class="btn-add" onclick="sendAiCommand()">Gönder</button>
           </div>
         </div>
 
         <div class="settings-panel" id="settingsPanel">
           <div class="set-card">
-            <label>Uygulama Sürümü: v14.0 (Android Auto Edition)</label>
+            <label>Uygulama Sürümü: v15.0 (Android Auto Edition)</label>
             <input type="text" id="repoInput" placeholder="GitHub Depo (örn: kullaniciadi/demtv)">
             <button class="btn-add" onclick="triggerUpdateCheck()">Güncellemeleri Denetle</button>
             <div id="updateStatus" style="font-size:12px; color:#38bdf8;"></div>
@@ -190,7 +197,7 @@
   </div>
 
 <script>
-  const CURRENT_VERSION = "14.0";
+  const CURRENT_VERSION = "15.0";
   let activeTab = 'tv';
   let currentList = [];
   let currentIndex = -1;
@@ -226,7 +233,7 @@
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
 
-    const titles = { tv: 'Canlı TV', movies: 'Filmler', radio: 'Radyo', ai: 'Yapay Zeka Asistan (Gemini)', settings: 'Ayarlar & Güncelleme' };
+    const titles = { tv: 'Canlı TV', movies: 'Filmler', radio: 'Radyo', ai: 'Dem TV Asistan', settings: 'Ayarlar & Güncelleme' };
     document.getElementById('headerTitle').innerText = titles[tab];
 
     document.getElementById('channelList').style.display = (tab === 'tv' || tab === 'movies' || tab === 'radio') ? 'flex' : 'none';
@@ -299,15 +306,14 @@
   }
 
   function toggleFullscreenScale() {
-    const wrapper = document.getElementById('videoWrapper');
-    if (!document.fullscreenElement) {
-      wrapper.requestFullscreen().catch(() => {});
-      video.style.objectFit = 'cover';
-    } else {
-      document.exitFullscreen();
-      video.style.objectFit = 'contain';
-    }
+    const enabled = document.body.classList.toggle('fullscreen-mode');
+    video.style.objectFit = 'contain';
+    const btn = document.querySelector('.scale-btn');
+    if (btn) btn.innerText = enabled ? '⛶ Ekranı Küçült' : '⛶ Tam Ekran';
   }
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.body.classList.contains('fullscreen-mode')) toggleFullscreenScale();
+  });
 
   function openModal() { document.getElementById('m3uModal').classList.add('open'); }
   function closeModal() { document.getElementById('m3uModal').classList.remove('open'); }
@@ -370,45 +376,102 @@
     alert("Link yüklenemedi: " + err);
   };
 
+  function normalizeCommand(value) {
+    return value.toLocaleLowerCase('tr-TR')
+      .replace(/[ıİ]/g,'i').replace(/[şŞ]/g,'s').replace(/[ğĞ]/g,'g')
+      .replace(/[üÜ]/g,'u').replace(/[öÖ]/g,'o').replace(/[çÇ]/g,'c')
+      .replace(/[^\w\s]/g,' ').replace(/\s+/g,' ').trim();
+  }
+
+  function runLocalCommand(rawText, fromVoice=false) {
+    const text = normalizeCommand(rawText);
+    if (!text) return;
+    const reply = message => {
+      appendAiMsg(message, 'bot');
+      if (window.AndroidBridge && fromVoice) window.AndroidBridge.speak(message);
+    };
+    if (text.includes('tam ekran') || text.includes('fullscreen')) {
+      const active = document.body.classList.contains('fullscreen-mode');
+      if (!active) toggleFullscreenScale();
+      reply(active ? 'Tam ekran zaten açık.' : 'Tam ekran açıldı.'); return;
+    }
+    if (text.includes('ekrani kucult') || text.includes('tam ekrandan cik')) {
+      if (document.body.classList.contains('fullscreen-mode')) toggleFullscreenScale();
+      reply('Normal ekrana dönüldü.'); return;
+    }
+    if (text.includes('sonraki') || text.includes('ileri kanal')) {
+      nextChannel(); reply('Sonraki kanala geçildi.'); return;
+    }
+    if (text.includes('onceki') || text.includes('geri kanal')) {
+      prevChannel(); reply('Önceki kanala geçildi.'); return;
+    }
+    if (text.includes('durdur') || text.includes('duraklat') || text === 'pause') {
+      video.pause(); reply('Yayın duraklatıldı.'); return;
+    }
+    if (text.includes('devam') || text.includes('oynat')) {
+      if (video.src) { video.play().catch(()=>{}); reply('Yayın devam ettiriliyor.'); }
+      else reply('Önce açılacak bir kanal seçin.');
+      return;
+    }
+
+    const all = getStoredChannels();
+    const wantsRadio = text.includes('radyo') || text.includes('radio');
+    const wantsMovies = text.includes('film') || text.includes('sinema');
+    const wantsTv = text.includes('tv') || text.includes('televizyon') || text.includes('kanal');
+    const hasOpenVerb = /\b(ac|baslat|cal|oynat)\b/.test(text) || text.includes('aç');
+    if ((wantsRadio || wantsMovies || wantsTv) && !hasOpenVerb && !all.some(c => text.includes(normalizeCommand(c.name)))) {
+      const tab = wantsRadio ? 'radio' : wantsMovies ? 'movies' : 'tv';
+      const nav = document.querySelector(`.nav-btn[onclick*="'${tab}'"]`);
+      if (nav) selectTab(tab, nav);
+      reply(wantsRadio ? 'Radyo listesi açıldı.' : wantsMovies ? 'Film listesi açıldı.' : 'Canlı TV listesi açıldı.');
+      return;
+    }
+
+    let target = text.replace(/\b(lutfen|dem tv|kanalini|kanal|yayini|ac|baslat|cal|oynat|izlemek istiyorum)\b/g,' ')
+      .replace(/\b(radyo|radio|tv|televizyon)\b/g,' ').replace(/\s+/g,' ').trim();
+    let found = target ? all.find(c => normalizeCommand(c.name).includes(target) || target.includes(normalizeCommand(c.name))) : null;
+    if (!found && target) {
+      const words = target.split(' ').filter(w => w.length > 1);
+      found = all.find(c => words.some(w => normalizeCommand(c.name).includes(w)));
+    }
+    if (found) {
+      const nav = document.querySelector(`.nav-btn[onclick*="'${found.cat}'"]`);
+      if (nav) selectTab(found.cat, nav);
+      document.getElementById('searchInput').value = '';
+      renderList();
+      const idx = currentList.findIndex(c => c.url === found.url);
+      if (idx >= 0) playItem(idx);
+      reply(found.name + ' açılıyor.'); return;
+    }
+    if (wantsRadio) {
+      const nav = document.querySelector('.nav-btn[onclick*="radio"]');
+      if (nav) selectTab('radio', nav);
+      reply('Radyo listesi açıldı. Hangi radyoyu açmamı istersiniz?');
+    } else {
+      reply('Bu komutu tanıyamadım. TRT 1 aç, radyo aç, sonraki kanal veya tam ekran yap komutlarını deneyin.');
+    }
+  }
+
   function sendAiCommand() {
     const input = document.getElementById('aiPrompt');
     const text = input.value.trim();
     if (!text) return;
     input.value = '';
-
     appendAiMsg(text, 'user');
-    const lower = text.toLowerCase();
-
-    if (lower.includes('tam ekran')) {
-      toggleFullscreenScale();
-      appendAiMsg("Tam ekran ölçeklendirme uygulandı.", 'bot');
-    } else if (lower.includes('sonraki')) {
-      nextChannel();
-      appendAiMsg("Sonraki kanala geçildi.", 'bot');
-    } else if (lower.includes('önceki')) {
-      prevChannel();
-      appendAiMsg("Önceki kanala geçildi.", 'bot');
-    } else if (lower.includes('durdur') || lower.includes('duraklat')) {
-      video.pause();
-      appendAiMsg("Yayın duraklatıldı.", 'bot');
-    } else if (lower.includes('aç') || lower.includes('oynat')) {
-      const target = lower.replace('aç', '').replace('oynat', '').trim();
-      const all = getStoredChannels();
-      const found = all.find(c => c.name.toLowerCase().includes(target));
-      if (found) {
-        selectTab(found.cat, document.querySelector(`.nav-btn[onclick*="${found.cat}"]`));
-        const idx = currentList.findIndex(c => c.name === found.name);
-        if (idx !== -1) playItem(idx);
-        appendAiMsg(`${found.name} açılıyor...`, 'bot');
-        return;
-      }
-      appendAiMsg("Kanal listede bulunamadı, Google Gemini'ye yönlendiriliyor...", 'bot');
-      if (window.AndroidBridge) window.AndroidBridge.askGoogleGemini(text);
-    } else {
-      appendAiMsg("Google Gemini asistanına bağlanılıyor...", 'bot');
-      if (window.AndroidBridge) window.AndroidBridge.askGoogleGemini(text);
-    }
+    runLocalCommand(text, false);
   }
+
+  function startVoiceCommand() {
+    appendAiMsg('Dinliyorum...', 'bot');
+    if (window.AndroidBridge) window.AndroidBridge.startVoiceRecognition();
+    else appendAiMsg('Sesli komut bu cihazda desteklenmiyor.', 'bot');
+  }
+
+  window.onVoiceCommandResult = function(text) {
+    if (!text) { appendAiMsg('Sesi anlayamadım. Tekrar deneyin.', 'bot'); return; }
+    appendAiMsg(text, 'user');
+    runLocalCommand(text, true);
+  };
 
   function appendAiMsg(msg, sender) {
     const box = document.getElementById('aiChat');
