@@ -11,8 +11,8 @@ android {
         applicationId "com.demtv.automedya"
         minSdk 24
         targetSdk 34
-        versionCode 6
-        versionName "6.0"
+        versionCode 7
+        versionName "7.0"
     }
 
     buildTypes {
@@ -34,7 +34,5 @@ dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'androidx.activity:activity-ktx:1.8.2'
     implementation 'androidx.webkit:webkit:1.10.0'
-    implementation 'androidx.media3:media3-exoplayer:1.2.1'
-    implementation 'androidx.media3:media3-exoplayer-hls:1.2.1'
-    implementation 'androidx.media3:media3-ui:1.2.1'
+    implementation 'androidx.media:media:1.7.0'
 }

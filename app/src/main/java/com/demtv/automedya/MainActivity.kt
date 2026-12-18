@@ -7,14 +7,9 @@ import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
-import android.webkit.JavascriptInterface
-import android.webkit.WebChromeClient
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import android.webkit.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
@@ -24,25 +19,28 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
 
-    private val openM3uDocumentLauncher = registerForActivityResult(
+    private val openM3uLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
-        if (uri != null) {
+        uri?.let {
             try {
-                contentResolver.openInputStream(uri)?.use { stream ->
+                contentResolver.openInputStream(it)?.use { stream ->
                     val content = BufferedReader(InputStreamReader(stream)).readText()
-                    val jsonSafe = JSONObject.quote(content)
-                    runOnUiThread {
-                        webView.evaluateJavascript("window.onNativeM3uLoaded($jsonSafe);", null)
+                    val escaped = JSONObjectQuote(content)
+                    webView.post {
+                        webView.evaluateJavascript("window.onNativeM3uLoaded($escaped);", null)
                     }
                 }
             } catch (e: Exception) {
-                val errSafe = JSONObject.quote(e.message ?: "Dosya okunamadi")
-                runOnUiThread {
-                    webView.evaluateJavascript("window.onNativeM3uError($errSafe);", null)
+                webView.post {
+                    webView.evaluateJavascript("alert('Dosya okunamadı: ${e.message}');", null)
                 }
             }
         }
+    }
+
+    private fun JSONObjectQuote(str: String): String {
+        return org.json.JSONObject.quote(str)
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -65,14 +63,21 @@ class MainActivity : AppCompatActivity() {
         }
 
         webView.addJavascriptInterface(AndroidBridge(), "AndroidBridge")
-        webView.webViewClient = WebViewClient()
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                val url = request?.url.toString()
+                if (url.contains("tamirciustam.com") || url.startsWith("https://github.com")) {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    return true
+                }
+                return false
+            }
+        }
         webView.webChromeClient = WebChromeClient()
-
         webView.loadUrl("file:///android_asset/index.html")
     }
 
     private fun hideSystemUI() {
-        @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = (
             View.SYSTEM_UI_FLAG_FULLSCREEN
             or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
@@ -85,114 +90,99 @@ class MainActivity : AppCompatActivity() {
         if (hasFocus) hideSystemUI()
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN) {
-            when (event.keyCode) {
-                KeyEvent.KEYCODE_MEDIA_NEXT -> {
-                    webView.evaluateJavascript("window.handleHardwareMediaKey('next');", null)
-                    return true
-                }
-                KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
-                    webView.evaluateJavascript("window.handleHardwareMediaKey('prev');", null)
-                    return true
-                }
-                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE -> {
-                    webView.evaluateJavascript("window.handleHardwareMediaKey('playpause');", null)
-                    return true
-                }
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        when (keyCode) {
+            KeyEvent.KEYCODE_MEDIA_NEXT -> {
+                webView.evaluateJavascript("window.nextChannel();", null)
+                return true
+            }
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
+                webView.evaluateJavascript("window.prevChannel();", null)
+                return true
+            }
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+                webView.evaluateJavascript("window.togglePlay();", null)
+                return true
             }
         }
-        return super.dispatchKeyEvent(event)
+        return super.onKeyDown(keyCode, event)
     }
 
     inner class AndroidBridge {
         @JavascriptInterface
-        fun openFilePicker() {
+        fun pickM3uFile() {
             runOnUiThread {
-                try {
-                    openM3uDocumentLauncher.launch(arrayOf("*/*"))
-                } catch (e: Exception) {
-                    val errSafe = JSONObject.quote(e.message ?: "Dosya secici acilamadi")
-                    webView.evaluateJavascript("window.onNativeM3uError($errSafe);", null)
-                }
+                openM3uLauncher.launch(arrayOf("*/*"))
             }
         }
 
         @JavascriptInterface
-        fun fetchM3uUrl(urlStr: String) {
+        fun fetchUrlText(urlStr: String) {
             Thread {
                 try {
-                    val url = URL(urlStr)
-                    val conn = url.openConnection() as HttpURLConnection
-                    conn.connectTimeout = 15000
-                    conn.readTimeout = 15000
-                    conn.setRequestProperty("User-Agent", "DemTV-AndroidAuto/6.0")
-                    val content = BufferedReader(InputStreamReader(conn.inputStream)).readText()
-                    val jsonSafe = JSONObject.quote(content)
-                    runOnUiThread {
-                        webView.evaluateJavascript("window.onNativeM3uLoaded($jsonSafe);", null)
-                    }
-                } catch (e: Exception) {
-                    val errSafe = JSONObject.quote(e.message ?: "Link indirilemedi")
-                    runOnUiThread {
-                        webView.evaluateJavascript("window.onNativeM3uError($errSafe);", null)
-                    }
-                }
-            }.start()
-        }
-
-        @JavascriptInterface
-        fun openExoPlayer(streamUrl: String, title: String) {
-            runOnUiThread {
-                val intent = Intent(this@MainActivity, PlayerActivity::class.java).apply {
-                    putExtra("STREAM_URL", streamUrl)
-                    putExtra("STREAM_TITLE", title)
-                }
-                startActivity(intent)
-            }
-        }
-
-        @JavascriptInterface
-        fun checkGitHubUpdate(repoApiUrl: String, currentVersion: String) {
-            Thread {
-                try {
-                    val url = URL(repoApiUrl)
-                    val conn = url.openConnection() as HttpURLConnection
+                    val conn = URL(urlStr).openConnection() as HttpURLConnection
                     conn.connectTimeout = 10000
-                    conn.readTimeout = 10000
-                    conn.setRequestProperty("Accept", "application/vnd.github.v3+json")
-                    conn.setRequestProperty("User-Agent", "DemTV-Updater")
-                    val code = conn.responseCode
-                    if (code == 200) {
-                        val resp = BufferedReader(InputStreamReader(conn.inputStream)).readText()
-                        val json = JSONObject(resp)
-                        val latestTag = json.optString("tag_name", currentVersion)
-                        val htmlUrl = json.optString("html_url", "")
-                        val safeTag = JSONObject.quote(latestTag)
-                        val safeUrl = JSONObject.quote(htmlUrl)
-                        runOnUiThread {
-                            webView.evaluateJavascript("window.onUpdateCheckResult(true, $safeTag, $safeUrl);", null)
-                        }
-                    } else {
-                        runOnUiThread {
-                            webView.evaluateJavascript("window.onUpdateCheckResult(false, '', '');", null)
-                        }
+                    conn.readTimeout = 15000
+                    conn.setRequestProperty("User-Agent", "DemTV-AndroidAuto/7.0")
+                    val text = conn.inputStream.bufferedReader().use { it.readText() }
+                    val escaped = JSONObjectQuote(text)
+                    runOnUiThread {
+                        webView.evaluateJavascript("window.onNativeM3uLoaded($escaped);", null)
                     }
                 } catch (e: Exception) {
                     runOnUiThread {
-                        webView.evaluateJavascript("window.onUpdateCheckResult(false, '', '');", null)
+                        webView.evaluateJavascript("window.onNativeM3uError('${e.message}');", null)
                     }
                 }
             }.start()
         }
 
         @JavascriptInterface
-        fun openExternalBrowser(urlStr: String) {
+        fun askGoogleGemini(prompt: String) {
             runOnUiThread {
                 try {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(urlStr)))
-                } catch (_: Exception) {}
+                    val geminiIntent = packageManager.getLaunchIntentForPackage("com.google.android.apps.bard")
+                    if (geminiIntent != null) {
+                        geminiIntent.action = Intent.ACTION_SEND
+                        geminiIntent.type = "text/plain"
+                        geminiIntent.putExtra(Intent.EXTRA_TEXT, prompt)
+                        startActivity(geminiIntent)
+                    } else {
+                        val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://google.com" + Uri.encode(prompt)))
+                        startActivity(webIntent)
+                    }
+                } catch (e: Exception) {
+                    val fallback = Intent(Intent.ACTION_VIEW, Uri.parse("https://google.com"))
+                    startActivity(fallback)
+                }
             }
+        }
+
+        @JavascriptInterface
+        fun openExternalUrl(url: String) {
+            runOnUiThread {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            }
+        }
+
+        @JavascriptInterface
+        fun checkGitHubUpdate(repoSlug: String) {
+            Thread {
+                try {
+                    val apiUrl = "https://github.com"
+                    val conn = URL(apiUrl).openConnection() as HttpURLConnection
+                    conn.setRequestProperty("Accept", "application/vnd.github.v3+json")
+                    val json = conn.inputStream.bufferedReader().use { it.readText() }
+                    val escaped = JSONObjectQuote(json)
+                    runOnUiThread {
+                        webView.evaluateJavascript("window.onUpdateCheckResult($escaped);", null)
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        webView.evaluateJavascript("window.onUpdateCheckResult(null);", null)
+                    }
+                }
+            }.start()
         }
     }
 }

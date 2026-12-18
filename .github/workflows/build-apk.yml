@@ -1,4 +1,4 @@
-name: DemTV Android APK Olustur
+name: Android APK Olustur
 
 on:
   push:
@@ -8,7 +8,6 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
     - name: Depoyu Cek
       uses: actions/checkout@v4
@@ -22,14 +21,14 @@ jobs:
     - name: SDK Lisanslarini Onayla
       run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
 
-    - name: Gradle Wrapper Olustur ve APK Derle
+    - name: Gradle Wrapper ve APK Derle
       run: |
         gradle wrapper --gradle-version 8.4
         chmod +x gradlew
         ./gradlew assembleDebug --stacktrace
 
-    - name: APK Dosyasini Yukle
+    - name: APK Yukle
       uses: actions/upload-artifact@v4
       with:
-        name: DemTV-AndroidAuto-v6-APK
+        name: DemTV-AndroidAuto-v7-APK
         path: app/build/outputs/apk/debug/app-debug.apk
