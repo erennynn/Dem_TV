@@ -136,7 +136,7 @@ public class MainActivity extends AppCompatActivity {
                     HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
                     conn.setConnectTimeout(10000);
                     conn.setReadTimeout(15000);
-                    conn.setRequestProperty("User-Agent", "DemTV-AndroidAuto/12.0");
+                    conn.setRequestProperty("User-Agent", "DemTV-AndroidAuto/13.0");
                     BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
                     StringBuilder sb = new StringBuilder();
                     String line;
