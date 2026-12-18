@@ -12,14 +12,23 @@ import android.speech.SpeechRecognizer;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
-import android.webkit.*;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import org.json.JSONObject;
-import java.io.*;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
@@ -31,8 +40,11 @@ public class MainActivity extends AppCompatActivity {
 
     private final ActivityResultLauncher<String> micPermissionLauncher =
         registerForActivityResult(new ActivityResultContracts.RequestPermission(), isGranted -> {
-            if (isGranted) startListeningVoice();
-            else webView.evaluateJavascript("window.onVoiceStatus('Mikrofon izni verilmedi');", null);
+            if (isGranted) {
+                startListeningVoice();
+            } else {
+                webView.evaluateJavascript("window.onVoiceStatus('Mikrofon izni verilmedi');", null);
+            }
         });
 
     private final ActivityResultLauncher<String[]> openM3uLauncher =
@@ -42,7 +54,9 @@ public class MainActivity extends AppCompatActivity {
                      BufferedReader reader = new BufferedReader(new InputStreamReader(is))) {
                     StringBuilder sb = new StringBuilder();
                     String line;
-                    while ((line = reader.readLine()) != null) sb.append(line).append("\n");
+                    while ((line = reader.readLine()) != null) {
+                        sb.append(line).append("\n");
+                    }
                     String quoted = JSONObject.quote(sb.toString());
                     webView.post(() -> webView.evaluateJavascript("window.onNativeM3uLoaded(" + quoted + ");", null));
                 } catch (Exception e) {
@@ -66,8 +80,8 @@ public class MainActivity extends AppCompatActivity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setAllowFileAccess = true;
-        s.setAllowContentAccess = true;
+        s.setAllowFileAccess(true);
+        s.setAllowContentAccess(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
 
         webView.addJavascriptInterface(new AndroidBridge(), "AndroidBridge");
@@ -97,31 +111,39 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) hideSystemUI();
+        if (hasFocus) {
+            hideSystemUI();
+        }
     }
 
     private void startListeningVoice() {
         runOnUiThread(() -> {
-            if (speechRecognizer != null) speechRecognizer.destroy();
+            if (speechRecognizer != null) {
+                speechRecognizer.destroy();
+            }
             speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
             Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR");
 
             speechRecognizer.setRecognitionListener(new RecognitionListener() {
-                @Override public void onReadyForSpeech(Bundle params) {
+                @Override
+                public void onReadyForSpeech(Bundle params) {
                     webView.evaluateJavascript("window.onVoiceStatus('Dinliyorum...');", null);
                 }
                 @Override public void onBeginningOfSpeech() {}
                 @Override public void onRmsChanged(float rmsdB) {}
                 @Override public void onBufferReceived(byte[] buffer) {}
-                @Override public void onEndOfSpeech() {
+                @Override
+                public void onEndOfSpeech() {
                     webView.evaluateJavascript("window.onVoiceStatus('İşleniyor...');", null);
                 }
-                @Override public void onError(int error) {
+                @Override
+                public void onError(int error) {
                     webView.evaluateJavascript("window.onVoiceStatus('');", null);
                 }
-                @Override public void onResults(Bundle results) {
+                @Override
+                public void onResults(Bundle results) {
                     ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     if (matches != null && !matches.isEmpty()) {
                         String cmd = JSONObject.quote(matches.get(0));
@@ -178,7 +200,9 @@ public class MainActivity extends AppCompatActivity {
                     BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
                     StringBuilder sb = new StringBuilder();
                     String line;
-                    while ((line = br.readLine()) != null) sb.append(line).append("\n");
+                    while ((line = br.readLine()) != null) {
+                        sb.append(line).append("\n");
+                    }
                     String quoted = JSONObject.quote(sb.toString());
                     runOnUiThread(() -> webView.evaluateJavascript("window.onNativeM3uLoaded(" + quoted + ");", null));
                 } catch (Exception e) {
@@ -197,17 +221,6 @@ public class MainActivity extends AppCompatActivity {
                     BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
                     StringBuilder sb = new StringBuilder();
                     String line;
-                    while ((line = br.readLine()) != null) sb.append(line);
-                    String quoted = JSONObject.quote(sb.toString());
-                    runOnUiThread(() -> webView.evaluateJavascript("window.onUpdateCheckResult(" + quoted + ");", null));
-                } catch (Exception e) {
-                    runOnUiThread(() -> webView.evaluateJavascript("window.onUpdateCheckResult(null);", null));
-                }
-            }).start();
-        }
-
-        @JavascriptInterface
-        public void downloadAndInstallApk(String apkUrl) {
-            new Thread(() -> {
-                try {
-                    runOnUiThread(() -> webView.evaluateJavascript("window.onDownloadStatus('Güncelleme indiriliyor...');", null));
+                    while ((line = br.readLine()) != null) {
+                        sb.append(line);
+                    }
