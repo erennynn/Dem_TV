@@ -7,7 +7,12 @@ import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
-import android.webkit.*
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import java.io.BufferedReader
@@ -121,7 +126,7 @@ class MainActivity : AppCompatActivity() {
                     val conn = URL(urlStr).openConnection() as HttpURLConnection
                     conn.connectTimeout = 10000
                     conn.readTimeout = 15000
-                    conn.setRequestProperty("User-Agent", "DemTV-AndroidAuto/8.0")
+                    conn.setRequestProperty("User-Agent", "DemTV-AndroidAuto/9.0")
                     val text = conn.inputStream.bufferedReader().use { it.readText() }
                     val escaped = org.json.JSONObject.quote(text)
                     runOnUiThread {
