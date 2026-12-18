@@ -126,7 +126,7 @@ class MainActivity : AppCompatActivity() {
                     val conn = URL(urlStr).openConnection() as HttpURLConnection
                     conn.connectTimeout = 10000
                     conn.readTimeout = 15000
-                    conn.setRequestProperty("User-Agent", "DemTV-AndroidAuto/9.0")
+                    conn.setRequestProperty("User-Agent", "DemTV-AndroidAuto/10.0")
                     val text = conn.inputStream.bufferedReader().use { it.readText() }
                     val escaped = org.json.JSONObject.quote(text)
                     runOnUiThread {

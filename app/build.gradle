@@ -6,13 +6,14 @@ plugins {
 android {
     namespace 'com.demtv.automedya'
     compileSdk 34
+    buildToolsVersion "34.0.0"
 
     defaultConfig {
         applicationId "com.demtv.automedya"
         minSdk 24
         targetSdk 34
-        versionCode 9
-        versionName "9.0"
+        versionCode 10
+        versionName "10.0"
     }
 
     buildTypes {
