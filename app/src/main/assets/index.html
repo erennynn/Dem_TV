@@ -7,84 +7,91 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, sans-serif; user-select: none; }
   body { background: #070b14; color: #f8fafc; display: flex; height: 100vh; overflow: hidden; }
+  body.fullscreen-mode .sidebar, body.fullscreen-mode .topbar, body.fullscreen-mode .update-banner,
+  body.fullscreen-mode .content-area { display: none !important; }
+  body.fullscreen-mode .main, body.fullscreen-mode .workspace { width:100%; height:100%; flex:1; }
+  body.fullscreen-mode .player-area { position:fixed; inset:0; z-index:9999; width:100vw; height:100vh; }
+  body.fullscreen-mode .video-wrapper { position:absolute; inset:0; width:100%; height:100%; }
+  body.fullscreen-mode .controls-bar { position:absolute; left:0; right:0; bottom:0; z-index:10001; height:76px; padding:0 16px env(safe-area-inset-bottom); background:linear-gradient(transparent,rgba(0,0,0,.88)); border:0; opacity:0; transform:translateY(18px); pointer-events:none; transition:opacity .2s ease,transform .2s ease; }
+  body.fullscreen-mode.controls-visible .controls-bar { opacity:1; transform:translateY(0); pointer-events:auto; }
+  body.fullscreen-mode .c-btn.scale-btn { display:none; }
+  body.fullscreen-mode .video-wrapper video { object-fit:var(--video-fit,contain); }
 
-  .sidebar { width: 112px; background: #0d1424; display: flex; flex-direction: column; align-items: center; padding: 10px 0; border-right: 1px solid #1e293b; gap: 8px; }
-  .nav-btn { width: 90px; height: 64px; border-radius: 14px; border: 2px solid transparent; background: #131c31; color: #94a3b8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 700; cursor: pointer; transition: 0.2s; }
-  .nav-btn.active { background: linear-gradient(135deg, #0284c7, #1d4ed8); color: #ffffff; border-color: #38bdf8; box-shadow: 0 0 15px rgba(56, 189, 248, 0.45); }
-  .nav-btn.listening { background: linear-gradient(135deg, #dc2626, #f97316); color: #fff; border-color: #fde047; animation: pulse 1s infinite; }
-  @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
-  .nav-btn svg { width: 22px; height: 22px; fill: currentColor; }
+  .sidebar { width: 112px; background: #0d1424; display: flex; flex-direction: column; align-items: center; padding: 12px 0; border-right: 1px solid #1e293b; gap: 10px; }
+  .brand-logo { width: 64px; height: 64px; border-radius: 16px; object-fit: cover; border: 2px solid #0ea5e9; margin-bottom: 4px; box-shadow: 0 0 15px rgba(14, 165, 233, 0.4); }
+  .nav-btn { width: 88px; height: 70px; border-radius: 16px; border: 2px solid transparent; background: #131c31; color: #94a3b8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 13px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+  .nav-btn.active { background: linear-gradient(135deg, #0284c7, #1d4ed8); color: #ffffff; border-color: #38bdf8; box-shadow: 0 0 18px rgba(56, 189, 248, 0.5); transform: scale(1.04); }
+  .nav-btn svg { width: 26px; height: 26px; fill: currentColor; }
 
   .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative; }
-  .voice-toast { display: none; position: fixed; top: 16px; left: 50%; transform: translateX(-50%); background: #0284c7; color: #fff; padding: 10px 24px; border-radius: 30px; font-size: 16px; font-weight: 700; z-index: 300; box-shadow: 0 4px 20px rgba(0,0,0,0.6); }
-  .voice-toast.show { display: block; }
 
-  .update-banner { display: none; background: linear-gradient(90deg, #0284c7, #2563eb); color: #fff; padding: 10px 20px; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 700; }
+  .update-banner { display: none; background: linear-gradient(90deg, #0284c7, #2563eb); color: #fff; padding: 10px 20px; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 600; z-index: 50; }
   .update-banner.show { display: flex; }
   .update-banner button { background: #fff; color: #0f172a; border: none; padding: 6px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; }
 
-  .topbar { height: 64px; background: #0d1424; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; border-bottom: 1px solid #1e293b; }
+  .topbar { height: 66px; background: #0d1424; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; border-bottom: 1px solid #1e293b; }
   .topbar h1 { font-size: 20px; font-weight: 700; color: #38bdf8; }
   .top-actions { display: flex; gap: 10px; align-items: center; }
-  .search-box { background: #131c31; border: 1px solid #334155; color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 14px; width: 170px; }
-  .btn-add { background: linear-gradient(135deg, #0ea5e9, #2563eb); color: #fff; border: none; padding: 11px 16px; border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .search-box { background: #131c31; border: 1px solid #334155; color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 14px; width: 180px; }
+  .btn-add { background: linear-gradient(135deg, #0ea5e9, #2563eb); color: #fff; border: none; padding: 11px 16px; border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 12px rgba(14, 165, 233, 0.35); }
 
   .workspace { flex: 1; display: flex; overflow: hidden; }
-  .content-area { width: 40%; border-right: 1px solid #1e293b; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-  .channel-card { background: #131c31; border: 2px solid #1e293b; border-radius: 14px; padding: 14px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
+  .content-area { width: 38%; border-right: 1px solid #1e293b; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .channel-card { background: #131c31; border: 2px solid #1e293b; border-radius: 14px; padding: 14px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; transition: 0.15s; }
   .channel-card.playing { border-color: #38bdf8; background: #172544; }
-  .channel-name { font-size: 15px; font-weight: 700; }
-  .fav-star { font-size: 22px; color: #64748b; padding: 4px 8px; }
-  .fav-star.active { color: #fbbf24; }
+  .channel-name { font-size: 15px; font-weight: 600; }
+  .channel-badge { font-size: 11px; background: #0f172a; color: #38bdf8; padding: 4px 8px; border-radius: 6px; }
 
-  .player-area { flex: 1; display: flex; flex-direction: column; background: #000; position: relative; }
+  .player-area { flex: 1; display: flex; flex-direction: column; background: #03050a; position: relative; }
   .video-wrapper { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #000; }
-  .video-wrapper.fullscreen-mode { position: fixed; inset: 0; z-index: 250; width: 100vw; height: 100vh; background: #000; }
   video { width: 100%; height: 100%; object-fit: contain; display: none; }
   video.active { display: block; }
 
-  .fs-overlay-controls { display: none; position: absolute; top: 16px; right: 16px; gap: 10px; z-index: 260; }
-  .video-wrapper.fullscreen-mode .fs-overlay-controls { display: flex; }
-  .fs-pill { background: rgba(15, 23, 42, 0.85); color: #38bdf8; border: 1px solid #38bdf8; padding: 10px 16px; border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .no-signal { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; text-align:center; background:#03050a; z-index:2; }
+  .no-signal.hidden { display:none; }
+  .no-signal img { width:min(34vw,220px); height:min(34vw,220px); border-radius:30px; object-fit:cover; border:2px solid #38bdf8; box-shadow:0 0 38px rgba(56,189,248,.42); }
+  .no-signal-text { font-size: 22px; font-weight: 700; letter-spacing: 1.5px; background: linear-gradient(90deg, #e2e8f0, #38bdf8, #e2e8f0); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-transform: uppercase; }
 
-  .no-signal { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
-  .no-signal.hidden { display: none; }
-  .no-signal-badge { width: 90px; height: 90px; border-radius: 24px; background: linear-gradient(135deg, #0284c7, #1e3a8a); display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 900; color: #fff; border: 2px solid #38bdf8; }
-  .no-signal-text { font-size: 20px; font-weight: 700; letter-spacing: 1px; color: #38bdf8; }
+  .controls-bar { height: 74px; background: #0d1424; border-top: 1px solid #1e293b; display: flex; align-items: center; justify-content: center; gap: 16px; padding: 0 20px; }
+  .c-btn { width: 52px; height: 52px; border-radius: 50%; border: 1px solid #334155; background: #131c31; color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .c-btn.play { width: 60px; height: 60px; background: linear-gradient(135deg, #0ea5e9, #2563eb); border: none; font-size: 20px; }
+  .c-btn.scale-btn { width: auto; border-radius: 14px; padding: 0 16px; background: #1e293b; border-color: #38bdf8; color: #38bdf8; font-size: 14px; }
 
-  .controls-bar { height: 74px; background: #0d1424; border-top: 1px solid #1e293b; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 0 16px; }
-  .c-btn { width: 50px; height: 50px; border-radius: 50%; border: 1px solid #334155; background: #131c31; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-  .c-btn.play { width: 58px; height: 58px; background: linear-gradient(135deg, #0ea5e9, #2563eb); border: none; font-size: 20px; }
-  .c-btn.scale-btn { width: auto; border-radius: 12px; padding: 0 14px; background: #1e293b; border-color: #38bdf8; color: #38bdf8; font-size: 13px; }
+  .ai-panel { display: none; flex-direction: column; gap: 12px; height: 100%; }
+  .ai-panel.active { display: flex; }
+  .ai-chat { flex: 1; background: #090e1a; border-radius: 14px; padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; border: 1px solid #1e293b; }
+  .ai-msg { padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.4; max-width: 90%; }
+  .ai-msg.bot { background: #131c31; color: #e2e8f0; align-self: flex-start; border-left: 3px solid #38bdf8; }
+  .ai-msg.user { background: #0284c7; color: #fff; align-self: flex-end; }
+  .ai-input-row { display: flex; gap: 8px; }
+  .ai-input-row input { flex: 1; background: #131c31; border: 1px solid #334155; color: #fff; padding: 12px; border-radius: 10px; font-size: 14px; }
 
-  .settings-panel { display: none; flex-direction: column; gap: 12px; }
+  .settings-panel { display: none; flex-direction: column; gap: 14px; }
   .settings-panel.active { display: flex; }
   .set-card { background: #131c31; padding: 14px; border-radius: 12px; border: 1px solid #1e293b; display: flex; flex-direction: column; gap: 8px; }
   .set-card label { font-size: 13px; color: #94a3b8; font-weight: 600; }
   .set-card input { background: #070b14; border: 1px solid #334155; color: #fff; padding: 10px; border-radius: 8px; font-size: 14px; }
 
-  .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 200; align-items: center; justify-content: center; }
+  .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 100; align-items: center; justify-content: center; }
   .modal.open { display: flex; }
-  .modal-box { background: #131c31; width: 92%; max-width: 480px; padding: 22px; border-radius: 20px; border: 1px solid #38bdf8; display: flex; flex-direction: column; gap: 14px; }
+  .modal-box { background: #131c31; width: 92%; max-width: 500px; padding: 24px; border-radius: 20px; border: 1px solid #38bdf8; display: flex; flex-direction: column; gap: 16px; }
+  .modal-box h2 { font-size: 20px; color: #38bdf8; }
   .modal-input { width: 100%; padding: 14px; border-radius: 10px; border: 1px solid #334155; background: #070b14; color: #fff; font-size: 15px; }
   .file-pick-btn { width: 100%; padding: 14px; border-radius: 10px; border: 2px dashed #38bdf8; background: #0b1324; color: #38bdf8; font-size: 15px; font-weight: 700; cursor: pointer; }
-  .sponsor-footer { text-align: center; padding-top: 10px; border-top: 1px solid #1e293b; }
-  .sponsor-link { font-size: 15px; font-weight: 700; color: #38bdf8; text-decoration: none; }
+  .modal-btns { display: flex; justify-content: flex-end; gap: 10px; }
+
+  .sponsor-footer { text-align: center; margin-top: 6px; padding-top: 12px; border-top: 1px solid #1e293b; }
+  .sponsor-link { display: inline-block; font-size: 15px; font-weight: 700; letter-spacing: 0.5px; text-decoration: none; background: linear-gradient(90deg, #38bdf8, #fbbf24, #38bdf8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; padding: 4px 12px; border-radius: 8px; }
 </style>
 </head>
 <body>
 
-  <div class="voice-toast" id="voiceToast">Dinliyorum...</div>
-
   <div class="sidebar">
+    <img src="logo.png" class="brand-logo" alt="Dem TV">
+
     <button class="nav-btn active" onclick="selectTab('tv', this)">
       <svg viewBox="0 0 24 24"><path d="M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 1.99-.9 1.99-2L23 5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z"/></svg>
       Canlı TV
-    </button>
-
-    <button class="nav-btn" onclick="selectTab('fav', this)">
-      <svg viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
-      Favoriler
     </button>
 
     <button class="nav-btn" onclick="selectTab('movies', this)">
@@ -97,9 +104,9 @@
       Radyo
     </button>
 
-    <button class="nav-btn" id="micBtn" onclick="triggerVoiceOnly()">
-      <svg viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15c-.08-.49-.49-.85-.98-.85-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V20c0 .55.45 1 1 1s1-.45 1-1v-2.08c3.02-.43 5.42-2.78 5.91-5.78.1-.6-.39-1.14-1-1.14z"/></svg>
-      Asistan
+    <button class="nav-btn" onclick="selectTab('ai', this)">
+      <svg viewBox="0 0 24 24"><path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/></svg>
+      AI Asistan
     </button>
 
     <button class="nav-btn" onclick="selectTab('settings', this)">
@@ -110,62 +117,66 @@
 
   <div class="main">
     <div class="update-banner" id="updateBanner">
-      <span id="updateBannerText">Yeni sürüm bulundu!</span>
-      <button onclick="installLatestApk()">Şimdi İndir ve Kur</button>
+      <span id="updateText">Yeni Dem TV güncellemesi mevcut!</span>
+      <button onclick="goToUpdatePanel()">Yükleme Panelini Aç</button>
     </div>
 
     <div class="topbar">
       <h1 id="headerTitle">Canlı TV</h1>
       <div class="top-actions">
-        <input type="text" id="searchInput" class="search-box" placeholder="Kanal / Film ara..." oninput="renderList()">
+        <input type="text" class="search-box" id="searchInput" placeholder="Kanal veya film ara..." oninput="renderList()">
         <button class="btn-add" onclick="openModal()">+ M3U Ekle</button>
       </div>
     </div>
 
     <div class="workspace">
-      <div class="content-area">
+      <div class="content-area" id="leftPanel">
         <div id="channelList"></div>
+
+        <div class="ai-panel" id="aiPanel">
+          <div class="set-card" style="flex:1;align-items:center;justify-content:center;text-align:center;gap:18px;">
+            <div style="font-size:58px;">🎙</div>
+            <div style="font-size:20px;font-weight:700;color:#38bdf8;">Dem TV Sesli Asistan</div>
+            <div id="assistantStatus" style="font-size:15px;color:#cbd5e1;">Asistan başlatılıyor...</div>
+            <div style="font-size:12px;color:#64748b;">Kanal, radyo, film ve oynatıcı komutlarını sesli söyleyin.</div>
+          </div>
+        </div>
 
         <div class="settings-panel" id="settingsPanel">
           <div class="set-card">
-            <label>Dem TV Sürüm: v17.0 (Otomatik GitHub Güncelleme)</label>
-            <button class="btn-add" onclick="checkUpdatesNow()">Güncellemeleri Denetle</button>
-            <button class="btn-add" id="installBtn" style="display:none; background:#16a34a;" onclick="installLatestApk()">Yeni Güncellemeyi İndir ve Yükle</button>
-            <div id="updateStatus" style="font-size:13px; color:#38bdf8;"></div>
+            <label>Uygulama Sürümü: v15.0 (Android Auto Edition)</label>
+            <input type="text" id="repoInput" placeholder="GitHub Depo (örn: kullaniciadi/demtv)">
+            <button class="btn-add" onclick="triggerUpdateCheck()">Güncellemeleri Denetle</button>
+            <div id="updateStatus" style="font-size:12px; color:#38bdf8;"></div>
           </div>
+
           <div class="set-card">
             <label>Kategori Eşleştirme Kuralları (Virgülle ayırın)</label>
-            <input type="text" id="filmKeywords" placeholder="film, sinema, movie, vod, .mp4, .mkv">
-            <input type="text" id="radioKeywords" placeholder="radyo, radio, fm, music">
+            <input type="text" id="filmKeywords" placeholder="film,sinema,movie,vod,.mp4,.mkv">
+            <input type="text" id="radioKeywords" placeholder="radyo,radio,fm,music">
             <button class="btn-add" onclick="saveRules()">Kuralları Kaydet</button>
           </div>
-          <div class="set-card">
-            <button class="btn-add" style="background:#dc2626;" onclick="clearAllChannels()">Özel M3U Listesini Temizle</button>
-          </div>
+
+          <button class="btn-add" style="background:#dc2626;" onclick="clearAllChannels()">Yüklenen M3U Listesini Temizle</button>
         </div>
       </div>
 
       <div class="player-area">
         <div class="video-wrapper" id="videoWrapper">
-          <div class="fs-overlay-controls">
-            <button class="fs-pill" id="scaleModeBtn" onclick="cycleScaleMode()">Ölçek: Sığdır</button>
-            <button class="fs-pill" onclick="toggleFullscreenMode()">✕ Küçült</button>
-          </div>
-
           <video id="videoPlayer" playsinline></video>
           <div class="no-signal" id="noSignalBox">
-            <div class="no-signal-badge">DEM TV</div>
-            <div class="no-signal-text">Görüntü Yok - Dem TV</div>
+            <img src="logo.png" alt="Dem TV Logo">
+            <div class="no-signal-text">YAYIN BEKLENİYOR</div>
           </div>
         </div>
 
         <div class="controls-bar">
-          <button class="c-btn" onclick="prevChannel()">⏮</button>
-          <button class="c-btn" onclick="seekBy(-10)">-10</button>
+          <button class="c-btn" onclick="prevChannel()" title="Önceki Kanal">⏮</button>
+          <button class="c-btn" onclick="seekBy(-10)" title="10 Sn Geri">-10</button>
           <button class="c-btn play" id="playPauseBtn" onclick="togglePlay()">▶</button>
-          <button class="c-btn" onclick="seekBy(10)">+10</button>
-          <button class="c-btn" onclick="nextChannel()">⏭</button>
-          <button class="c-btn scale-btn" onclick="toggleFullscreenMode()">⛶ Tam Ekran</button>
+          <button class="c-btn" onclick="seekBy(10)" title="10 Sn İleri">+10</button>
+          <button class="c-btn" onclick="nextChannel()" title="Sonraki Kanal">⏭</button>
+          <button class="c-btn scale-btn" onclick="toggleFullscreenScale()">⛶ Tam Ekran</button>
         </div>
       </div>
     </div>
@@ -173,15 +184,13 @@
 
   <div class="modal" id="m3uModal">
     <div class="modal-box">
-      <h2 style="color:#38bdf8;">M3U / IPTV Listesi Ekle</h2>
-      <input type="text" id="m3uUrl" class="modal-input" placeholder="M3U veya M3U8 linkini yapıştırın...">
+      <h2>M3U / IPTV Listesi Ekle</h2>
+      <input type="text" class="modal-input" id="m3uUrl" placeholder="M3U veya M3U8 URL linkini yapıştırın...">
       <button class="file-pick-btn" onclick="triggerNativeFilePicker()">📁 Telefondan .M3U / .M3U8 Dosyası Seç</button>
-
-      <div style="display:flex; justify-content:flex-end; gap:10px;">
-        <button class="c-btn" style="border-radius:10px; width:auto; padding:0 16px;" onclick="closeModal()">İptal</button>
+      <div class="modal-btns">
+        <button class="c-btn scale-btn" style="border-color:#475569; color:#cbd5e1;" onclick="closeModal()">İptal</button>
         <button class="btn-add" onclick="loadFromUrl()">Linki Yükle</button>
       </div>
-
       <div class="sponsor-footer">
         <a href="https://www.tamirciustam.com" onclick="openSponsor(event)" class="sponsor-link">www.tamirciustam.com</a>
       </div>
@@ -189,31 +198,17 @@
   </div>
 
 <script>
-  const CURRENT_VERSION = "17.0";
+  const CURRENT_VERSION = "16.0";
   let activeTab = 'tv';
   let currentList = [];
   let currentIndex = -1;
-  let latestApkDownloadUrl = "";
-  let scaleModes = [
-    { name: "Sığdır", fit: "contain" },
-    { name: "Doldur", fit: "fill" },
-    { name: "Yakınlaştır", fit: "cover" }
-  ];
-  let scaleIdx = 0;
+  let latestReleaseUrl = "";
 
-  const legalTrChannels = [
+  const defaultChannels = [
     { name: "TRT 1 HD", url: "https://tv-trt1.medya.trt.com.tr/master.m3u8", cat: "tv" },
     { name: "TRT Haber HD", url: "https://tv-trthaber.medya.trt.com.tr/master.m3u8", cat: "tv" },
-    { name: "TRT Spor HD", url: "https://tv-trtspor1.medya.trt.com.tr/master.m3u8", cat: "tv" },
-    { name: "TRT Belgesel HD", url: "https://tv-trtbelgesel.medya.trt.com.tr/master.m3u8", cat: "tv" },
-    { name: "TRT Çocuk HD", url: "https://tv-trtcocuk.medya.trt.com.tr/master.m3u8", cat: "tv" },
-    { name: "TRT Müzik HD", url: "https://tv-trtmuzik.medya.trt.com.tr/master.m3u8", cat: "tv" },
-    { name: "TRT Türk", url: "https://tv-trtturk.medya.trt.com.tr/master.m3u8", cat: "tv" },
-    { name: "TRT Avaz", url: "https://tv-trtavaz.medya.trt.com.tr/master.m3u8", cat: "tv" },
     { name: "TRT FM", url: "https://rd-trtfm.medya.trt.com.tr/master.m3u8", cat: "radio" },
-    { name: "Radyo 1", url: "https://rd-radyo1.medya.trt.com.tr/master.m3u8", cat: "radio" },
-    { name: "TRT Nağme", url: "https://rd-trtnagme.medya.trt.com.tr/master.m3u8", cat: "radio" },
-    { name: "TRT Türkü", url: "https://rd-trtturku.medya.trt.com.tr/master.m3u8", cat: "radio" }
+    { name: "Radyo 1", url: "https://rd-radyo1.medya.trt.com.tr/master.m3u8", cat: "radio" }
   ];
 
   const video = document.getElementById('videoPlayer');
@@ -224,6 +219,7 @@
     noSignal.classList.add('hidden');
     document.getElementById('playPauseBtn').innerText = '⏸';
   });
+
   video.addEventListener('error', () => showNoSignal());
   video.addEventListener('ended', () => showNoSignal());
 
@@ -236,61 +232,42 @@
   function selectTab(tab, btn) {
     activeTab = tab;
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-    if (btn) btn.classList.add('active');
+    btn.classList.add('active');
 
-    const titles = { tv: 'Canlı TV', fav: 'Favoriler', movies: 'Filmler', radio: 'Radyo', settings: 'Ayarlar & Güncelleme' };
-    document.getElementById('headerTitle').innerText = titles[tab] || 'Dem TV';
+    const titles = { tv: 'Canlı TV', movies: 'Filmler', radio: 'Radyo', ai: 'Dem TV Asistan', settings: 'Ayarlar & Güncelleme' };
+    document.getElementById('headerTitle').innerText = titles[tab];
 
-    const isListTab = (tab === 'tv' || tab === 'fav' || tab === 'movies' || tab === 'radio');
-    document.getElementById('channelList').style.display = isListTab ? 'flex' : 'none';
+    document.getElementById('channelList').style.display = (tab === 'tv' || tab === 'movies' || tab === 'radio') ? 'flex' : 'none';
     document.getElementById('channelList').style.flexDirection = 'column';
     document.getElementById('channelList').style.gap = '10px';
+    document.getElementById('aiPanel').classList.toggle('active', tab === 'ai');
     document.getElementById('settingsPanel').classList.toggle('active', tab === 'settings');
 
-    if (isListTab) renderList();
+    if (tab === 'tv' || tab === 'movies' || tab === 'radio') renderList();
+    if (tab === 'ai') { document.getElementById('assistantStatus').innerText = 'Dinlemeye hazırlanıyor...'; setTimeout(startVoiceCommand, 180); }
   }
 
-  function getAllChannels() {
+  function getStoredChannels() {
     const custom = JSON.parse(localStorage.getItem('demtv_channels') || '[]');
-    return [...custom, ...legalTrChannels];
-  }
-
-  function getFavorites() {
-    return JSON.parse(localStorage.getItem('demtv_favorites') || '[]');
-  }
-
-  function toggleFavorite(e, url) {
-    e.stopPropagation();
-    let favs = getFavorites();
-    if (favs.includes(url)) favs = favs.filter(u => u !== url);
-    else favs.push(url);
-    localStorage.setItem('demtv_favorites', JSON.stringify(favs));
-    renderList();
+    return [...custom, ...defaultChannels];
   }
 
   function renderList() {
     const container = document.getElementById('channelList');
     const query = document.getElementById('searchInput').value.toLowerCase();
-    const favs = getFavorites();
     container.innerHTML = '';
 
-    const all = getAllChannels();
-    if (activeTab === 'fav') {
-      currentList = all.filter(c => favs.includes(c.url) && c.name.toLowerCase().includes(query));
-    } else {
-      currentList = all.filter(c => c.cat === activeTab && c.name.toLowerCase().includes(query));
-    }
+    currentList = getStoredChannels().filter(c => c.cat === activeTab && c.name.toLowerCase().includes(query));
 
     if (currentList.length === 0) {
-      container.innerHTML = `<div style="color:#64748b; text-align:center; padding:20px;">Bu bölümde içerik yok.</div>`;
+      container.innerHTML = `<div style="color:#64748b; text-align:center; padding:20px;">Bu bölümde içerik yok. Sağ üstten M3U ekleyebilirsiniz.</div>`;
       return;
     }
 
     currentList.forEach((item, idx) => {
-      const isFav = favs.includes(item.url);
       const div = document.createElement('div');
       div.className = 'channel-card' + (idx === currentIndex ? ' playing' : '');
-      div.innerHTML = `<span class="channel-name">${item.name}</span><span class="fav-star ${isFav ? 'active' : ''}" onclick="toggleFavorite(event, '${item.url}')">★</span>`;
+      div.innerHTML = `<span class="channel-name">${item.name}</span><span class="channel-badge">OYNAT</span>`;
       div.onclick = () => playItem(idx);
       container.appendChild(div);
     });
@@ -301,6 +278,7 @@
     currentIndex = idx;
     const item = currentList[idx];
     renderList();
+
     video.src = item.url;
     video.load();
     video.play().catch(() => showNoSignal());
@@ -308,178 +286,204 @@
 
   window.togglePlay = function() {
     if (!video.src) return;
-    if (video.paused) { video.play(); document.getElementById('playPauseBtn').innerText = '⏸'; }
-    else { video.pause(); document.getElementById('playPauseBtn').innerText = '▶'; }
-  };
-
-  window.nextChannel = function() { if (currentList.length > 0) playItem((currentIndex + 1) % currentList.length); };
-  window.prevChannel = function() { if (currentList.length > 0) playItem((currentIndex - 1 + currentList.length) % currentList.length); };
-  function seekBy(sec) { if (video.duration) video.currentTime += sec; }
-
-  function toggleFullscreenMode() {
-    const wrapper = document.getElementById('videoWrapper');
-    wrapper.classList.toggle('fullscreen-mode');
-  }
-
-  function cycleScaleMode() {
-    scaleIdx = (scaleIdx + 1) % scaleModes.length;
-    video.style.objectFit = scaleModes[scaleIdx].fit;
-    document.getElementById('scaleModeBtn').innerText = "Ölçek: " + scaleModes[scaleIdx].name;
-  }
-
-  function triggerVoiceOnly() {
-    if (window.AndroidBridge) window.AndroidBridge.startVoiceAssistant();
-  }
-
-  window.onVoiceStatus = function(msg) {
-    const toast = document.getElementById('voiceToast');
-    const micBtn = document.getElementById('micBtn');
-    if (msg) {
-      toast.innerText = msg;
-      toast.classList.add('show');
-      micBtn.classList.add('listening');
+    if (video.paused) {
+      video.play();
+      document.getElementById('playPauseBtn').innerText = '⏸';
     } else {
-      toast.classList.remove('show');
-      micBtn.classList.remove('listening');
+      video.pause();
+      document.getElementById('playPauseBtn').innerText = '▶';
     }
   };
 
-  window.onVoiceCommand = function(rawCmd) {
-    const cmd = rawCmd.toLowerCase();
-    const toast = document.getElementById('voiceToast');
-    toast.innerText = "Komut: " + rawCmd;
-    toast.classList.add('show');
-    setTimeout(() => toast.classList.remove('show'), 2500);
-
-    if (cmd.includes('tam ekran')) { toggleFullscreenMode(); return; }
-    if (cmd.includes('sonraki')) { nextChannel(); return; }
-    if (cmd.includes('önceki')) { prevChannel(); return; }
-    if (cmd.includes('durdur')) { video.pause(); return; }
-    if (cmd.includes('sesi yarıya')) { video.volume = 0.5; return; }
-    if (cmd.includes('sesi kapat')) { video.muted = true; return; }
-    if (cmd.includes('sesi aç')) { video.muted = false; video.volume = 1.0; return; }
-    if (cmd.includes('favori')) {
-      selectTab('fav', document.querySelectorAll('.nav-btn')[1]);
-      if (currentList.length > 0) playItem(0);
-      return;
-    }
-    if (cmd.includes('radyo')) {
-      selectTab('radio', document.querySelectorAll('.nav-btn')[3]);
-      if (currentList.length > 0) playItem(0);
-      return;
-    }
-    if (cmd.includes('film')) {
-      selectTab('movies', document.querySelectorAll('.nav-btn')[2]);
-      return;
-    }
-
-    const cleanName = cmd.replace('aç', '').replace('oynat', '').trim();
-    const all = getAllChannels();
-    const match = all.find(c => c.name.toLowerCase().includes(cleanName));
-    if (match) {
-      const tabIndex = match.cat === 'tv' ? 0 : (match.cat === 'movies' ? 2 : 3);
-      selectTab(match.cat, document.querySelectorAll('.nav-btn')[tabIndex]);
-      const idx = currentList.findIndex(c => c.url === match.url);
-      if (idx !== -1) playItem(idx);
-    }
+  window.nextChannel = function() {
+    if (currentList.length > 0) playItem((currentIndex + 1) % currentList.length);
   };
+
+  window.prevChannel = function() {
+    if (currentList.length > 0) playItem((currentIndex - 1 + currentList.length) % currentList.length);
+  };
+
+  function seekBy(sec) {
+    if (video.duration) video.currentTime += sec;
+  }
+
+  let fullscreenControlsTimer = null;
+  function revealFullscreenControls() {
+    if (!document.body.classList.contains('fullscreen-mode')) return;
+    document.body.classList.add('controls-visible');
+    clearTimeout(fullscreenControlsTimer);
+    fullscreenControlsTimer = setTimeout(() => document.body.classList.remove('controls-visible'), 3200);
+  }
+  function toggleFullscreenScale() {
+    const enabled = document.body.classList.toggle('fullscreen-mode');
+    document.body.classList.remove('controls-visible');
+    clearTimeout(fullscreenControlsTimer);
+    if (enabled) revealFullscreenControls();
+  }
+  document.getElementById('videoWrapper').addEventListener('click', () => {
+    if (!document.body.classList.contains('fullscreen-mode')) return;
+    if (document.body.classList.contains('controls-visible')) { document.body.classList.remove('controls-visible'); clearTimeout(fullscreenControlsTimer); }
+    else revealFullscreenControls();
+  });
+  document.querySelector('.controls-bar').addEventListener('click', revealFullscreenControls);
+  window.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('fullscreen-mode')) toggleFullscreenScale(); });
 
   function openModal() { document.getElementById('m3uModal').classList.add('open'); }
   function closeModal() { document.getElementById('m3uModal').classList.remove('open'); }
-  function triggerNativeFilePicker() { if (window.AndroidBridge) window.AndroidBridge.pickM3uFile(); }
+
+  function triggerNativeFilePicker() {
+    if (window.AndroidBridge) window.AndroidBridge.pickM3uFile();
+  }
 
   function loadFromUrl() {
     const url = document.getElementById('m3uUrl').value.trim();
     if (!url) return;
-    if (url.endsWith('.m3u8')) window.onNativeM3uLoaded(`#EXTINF:-1,Özel Yayın\n${url}`);
-    else if (window.AndroidBridge) window.AndroidBridge.fetchUrlText(url);
+    if (url.endsWith('.m3u8')) {
+      window.onNativeM3uLoaded(`#EXTINF:-1,Özel Yayın\n${url}`);
+    } else if (window.AndroidBridge) {
+      window.AndroidBridge.fetchUrlText(url);
+    }
   }
 
   window.onNativeM3uLoaded = function(rawText) {
     const lines = rawText.split('\n');
     const added = [];
-    const filmKeys = (localStorage.getItem('rule_film') || 'film,sinema,movie,vod,.mp4,.mkv').split(',').map(s => s.trim().toLowerCase());
-    const radioKeys = (localStorage.getItem('rule_radio') || 'radyo,radio,fm,music').split(',').map(s => s.trim().toLowerCase());
+    const filmKeys = (localStorage.getItem('rule_film') || 'film,sinema,movie,vod,.mp4,.mkv,.avi').split(',').map(s => s.trim().toLowerCase());
+    const radioKeys = (localStorage.getItem('rule_radio') || 'radyo,radio,fm,music,mp3').split(',').map(s => s.trim().toLowerCase());
 
-    let name = "Kanal", group = "";
+    let name = "Kanal";
+    let group = "";
+
     for (let line of lines) {
       line = line.trim();
       if (line.startsWith('#EXTINF:')) {
         const gMatch = line.match(/group-title="([^"]+)"/i);
-        group = gMatch ? gMatch[1].toLowerCase() : "";
+        group = gMatch ? gMatch.toLowerCase() : "";
         const cIdx = line.lastIndexOf(',');
         if (cIdx !== -1) name = line.substring(cIdx + 1).trim();
       } else if (line.startsWith('http')) {
-        const check = (name + " " + group + " " + line).toLowerCase();
+        const checkStr = (name + " " + group + " " + line).toLowerCase();
         let cat = 'tv';
-        if (radioKeys.some(k => k && check.includes(k))) cat = 'radio';
-        else if (filmKeys.some(k => k && check.includes(k))) cat = 'movies';
+        if (radioKeys.some(k => k && checkStr.includes(k))) cat = 'radio';
+        else if (filmKeys.some(k => k && checkStr.includes(k))) cat = 'movies';
+
         added.push({ name, url: line, cat });
-        name = "Kanal"; group = "";
+        name = "Kanal";
+        group = "";
       }
     }
+
     if (added.length > 0) {
       const old = JSON.parse(localStorage.getItem('demtv_channels') || '[]');
       localStorage.setItem('demtv_channels', JSON.stringify([...added, ...old]));
       closeModal();
       document.getElementById('m3uUrl').value = '';
       renderList();
-      alert(added.length + " içerik eklendi!");
+      alert(added.length + " içerik kategorilere ayrıştırılarak eklendi!");
+    } else {
+      alert("Geçerli yayın bağlantısı bulunamadı.");
     }
   };
 
-  window.onNativeM3uError = function(err) { alert("Hata: " + err); };
+  window.onNativeM3uError = function(err) {
+    alert("Link yüklenemedi: " + err);
+  };
 
-  function checkUpdatesNow() {
-    document.getElementById('updateStatus').innerText = "GitHub kontrol ediliyor...";
-    if (window.AndroidBridge) window.AndroidBridge.checkGitHubUpdate();
+  function normalizeCommand(value) {
+    return (value || '').toLocaleLowerCase('tr-TR').replace(/[ıİ]/g,'i').replace(/[şŞ]/g,'s').replace(/[ğĞ]/g,'g').replace(/[üÜ]/g,'u').replace(/[öÖ]/g,'o').replace(/[çÇ]/g,'c').replace(/[^\w\s]/g,' ').replace(/\s+/g,' ').trim();
   }
-
-  window.onUpdateCheckResult = function(jsonStr) {
-    if (!jsonStr) {
-      document.getElementById('updateStatus').innerText = "Sürüm güncel (v" + CURRENT_VERSION + ").";
-      return;
-    }
-    try {
-      const data = JSON.parse(jsonStr);
-      const remoteVer = (data.tag_name || "").replace(/[^0-9.]/g, '');
-      const apkAsset = (data.assets || []).find(a => a.name && a.name.endsWith('.apk'));
-      latestApkDownloadUrl = apkAsset ? apkAsset.browser_download_url : (data.html_url || "");
-
-      if (remoteVer && remoteVer !== CURRENT_VERSION && latestApkDownloadUrl) {
-        document.getElementById('updateBannerText').innerText = "Yeni Dem TV Güncellemesi (v" + remoteVer + ") Hazır!";
-        document.getElementById('updateBanner').classList.add('show');
-        document.getElementById('updateStatus').innerText = "Yeni sürüm bulundu: v" + remoteVer;
-        document.getElementById('installBtn').style.display = 'block';
-      } else {
-        document.getElementById('updateStatus').innerText = "Uygulamanız güncel (v" + CURRENT_VERSION + ").";
-      }
-    } catch (e) {}
-  };
-
-  function installLatestApk() {
-    if (!latestApkDownloadUrl) return;
-    if (latestApkDownloadUrl.endsWith('.apk') && window.AndroidBridge) {
-      window.AndroidBridge.downloadAndInstallApk(latestApkDownloadUrl);
-    } else if (window.AndroidBridge) {
-      window.AndroidBridge.openExternalUrl(latestApkDownloadUrl);
-    }
+  function assistantReply(message, fromVoice=true) {
+    const status=document.getElementById('assistantStatus'); if(status) status.innerText=message;
+    if(window.AndroidBridge && fromVoice) window.AndroidBridge.speak(message);
   }
-
-  window.onDownloadStatus = function(msg) {
-    document.getElementById('updateStatus').innerText = msg;
-  };
-
+  function cleanCommandTarget(text) {
+    return normalizeCommand(text).replace(/\b(lutfen|dem tv|asistan|bana|bir|tane|su|sunu|ac|baslat|cal|oynat|izle|izlemek|istiyorum|eder misin|eder|misin|kanali|kanal|yayini|yayin|programi)\b/g,' ').replace(/\s+/g,' ').trim();
+  }
+  function findBestChannel(target, all) {
+    if(!target) return null;
+    const tw=target.split(' '); let best=null, scoreBest=0;
+    for(const item of all){
+      const nw=normalizeCommand(item.name).split(' ');
+      if(normalizeCommand(item.name)===target || normalizeCommand(item.name).includes(target) || target.includes(normalizeCommand(item.name))) return item;
+      const hits=tw.filter(w=>nw.some(n=>n===w || n.startsWith(w) || w.startsWith(n)));
+      const score=hits.length/Math.max(tw.length,Math.min(nw.length,3));
+      if(score>scoreBest){scoreBest=score;best=item;}
+    }
+    return scoreBest>=0.5?best:null;
+  }
+  function openCategoryAndPlay(category) {
+    const nav=document.querySelector(`.nav-btn[onclick*="'${category}'"]`); if(nav) selectTab(category,nav);
+    document.getElementById('searchInput').value=''; renderList();
+    if(currentList.length){playItem(0);return true;} return false;
+  }
+  function runLocalCommand(rawText, fromVoice=true) {
+    const text=normalizeCommand(rawText); if(!text){assistantReply('Komutu anlayamadım. Tekrar söyler misiniz?',fromVoice);return;}
+    if(text.includes('tam ekran') || text.includes('fullscreen')){if(!document.body.classList.contains('fullscreen-mode'))toggleFullscreenScale();assistantReply('Tam ekran açıldı.',fromVoice);return;}
+    if(text.includes('ekrani kucult') || text.includes('tam ekrandan cik')){if(document.body.classList.contains('fullscreen-mode'))toggleFullscreenScale();assistantReply('Tam ekrandan çıkıldı.',fromVoice);return;}
+    if(text.includes('sonraki') || text.includes('ileri kanal')){if(currentList.length){nextChannel();assistantReply('Sonraki içerik açıldı.',fromVoice);}else assistantReply('Önce bir içerik seçin.',fromVoice);return;}
+    if(text.includes('onceki') || text.includes('geri kanal')){if(currentList.length){prevChannel();assistantReply('Önceki içerik açıldı.',fromVoice);}else assistantReply('Önce bir içerik seçin.',fromVoice);return;}
+    if(text.includes('durdur') || text.includes('duraklat') || text==='pause'){video.pause();assistantReply('Yayın duraklatıldı.',fromVoice);return;}
+    if(text.includes('devam') || text==='oynat'){if(video.src){video.play().then(()=>assistantReply('Yayın devam ediyor.',fromVoice)).catch(()=>assistantReply('Yayın başlatılamadı.',fromVoice));}else assistantReply('Önce açılacak kanalın adını söyleyin.',fromVoice);return;}
+    const all=getStoredChannels();
+    const wantsRadio=/\b(radyo|radio|fm)\b/.test(text), wantsMovies=/\b(film|sinema|movie)\b/.test(text), wantsTv=/\b(tv|televizyon|kanal)\b/.test(text);
+    const found=findBestChannel(cleanCommandTarget(text),all);
+    if(found){const nav=document.querySelector(`.nav-btn[onclick*="'${found.cat}'"]`);if(nav)selectTab(found.cat,nav);document.getElementById('searchInput').value='';renderList();const idx=currentList.findIndex(c=>c.url===found.url);if(idx>=0)playItem(idx);assistantReply(found.name+' açılıyor.',fromVoice);return;}
+    if(wantsRadio||wantsMovies||wantsTv){const cat=wantsRadio?'radio':wantsMovies?'movies':'tv';if(openCategoryAndPlay(cat))assistantReply((wantsRadio?'Radyo':wantsMovies?'Film':'TV')+' açılıyor.',fromVoice);else assistantReply('Bu bölümde içerik bulunamadı. Önce M3U listesi ekleyin.',fromVoice);return;}
+    if(text==='yardim'||text==='ne yapabilirsin'){assistantReply('TRT 1 aç, radyo aç, film aç, sonraki kanal, durdur, devam et veya tam ekran yap diyebilirsiniz.',fromVoice);return;}
+    assistantReply('İstediğiniz içerik listede bulunamadı. Kanalın veya radyonun adını tekrar söyler misiniz?',fromVoice);
+  }
+  function startVoiceCommand() {
+    const status=document.getElementById('assistantStatus');if(status)status.innerText='Dinliyorum...';
+    if(window.AndroidBridge)window.AndroidBridge.startVoiceRecognition();else assistantReply('Sesli komut bu cihazda desteklenmiyor.',false);
+  }
+  window.onVoiceCommandResult=function(spoken){if(!spoken){assistantReply('Sesi anlayamadım. Asistan düğmesine basıp tekrar deneyin.',true);return;}runLocalCommand(spoken,true);};
   function saveRules() {
     localStorage.setItem('rule_film', document.getElementById('filmKeywords').value);
     localStorage.setItem('rule_radio', document.getElementById('radioKeywords').value);
-    alert("Kurallar kaydedildi.");
+    alert("Kategori kuralları kaydedildi.");
   }
 
   function clearAllChannels() {
     localStorage.removeItem('demtv_channels');
     renderList();
     alert("Özel M3U listesi temizlendi.");
+  }
+
+  function triggerUpdateCheck() {
+    const repo = document.getElementById('repoInput').value.trim();
+    if (!repo) {
+      document.getElementById('updateStatus').innerText = "Lütfen GitHub depo adını girin.";
+      return;
+    }
+    localStorage.setItem('github_repo', repo);
+    document.getElementById('updateStatus').innerText = "Kontrol ediliyor...";
+    if (window.AndroidBridge) window.AndroidBridge.checkGitHubUpdate(repo);
+  }
+
+  window.onUpdateCheckResult = function(jsonStr) {
+    if (!jsonStr) {
+      document.getElementById('updateStatus').innerText = "Sürüm kontrolü tamamlandı (Güncel veya erişilemedi).";
+      return;
+    }
+    try {
+      const data = JSON.parse(jsonStr);
+      const tag = (data.tag_name || "").replace('v', '');
+      if (tag && tag !== CURRENT_VERSION) {
+        latestReleaseUrl = data.html_url || "";
+        document.getElementById('updateText').innerText = `Yeni Sürüm Mevcut (v${tag})!`;
+        document.getElementById('updateBanner').classList.add('show');
+        document.getElementById('updateStatus').innerText = `Yeni sürüm bulundu: v${tag}`;
+      } else {
+        document.getElementById('updateStatus').innerText = "Uygulamanız güncel (v" + CURRENT_VERSION + ").";
+      }
+    } catch (e) {}
+  };
+
+  function goToUpdatePanel() {
+    selectTab('settings', document.querySelectorAll('.nav-btn')[4]);
+    if (latestReleaseUrl && window.AndroidBridge) {
+      window.AndroidBridge.openExternalUrl(latestReleaseUrl);
+    }
   }
 
   function openSponsor(e) {
@@ -490,8 +494,12 @@
   window.onload = function() {
     document.getElementById('filmKeywords').value = localStorage.getItem('rule_film') || 'film,sinema,movie,vod,.mp4,.mkv';
     document.getElementById('radioKeywords').value = localStorage.getItem('rule_radio') || 'radyo,radio,fm,music';
+    const savedRepo = localStorage.getItem('github_repo') || '';
+    document.getElementById('repoInput').value = savedRepo;
+    if (savedRepo && window.AndroidBridge) {
+      window.AndroidBridge.checkGitHubUpdate(savedRepo);
+    }
     renderList();
-    if (window.AndroidBridge) window.AndroidBridge.checkGitHubUpdate();
   };
 </script>
 </body>
